@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>臨床藥學評核排班系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
+    body { font-family: 'Noto Sans TC', sans-serif; background-color: #f8fafc; }
+    .is-exporting .no-export, .is-exporting .btn-add-slot, .is-exporting .card-action-btn, .is-exporting .hint-banner { display: none !important; }
+    .is-exporting .empty-slot-placeholder { display: none !important; }
+    body.is-display-mode .admin-only, body.is-display-mode .btn-add-slot, body.is-display-mode .card-action-btn, body.is-display-mode .hint-banner, body.is-display-mode #btnFloatingRefresh { display: none !important; }
+    @media print { .no-print { display: none !important; } body { background: white; } }
+    @keyframes spin-once { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .animate-spin-custom { animation: spin-once 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+    .nav-dropdown:hover .nav-dropdown-menu { display: block; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased pb-28">
+
+  <!-- 頂部導航列 -->
+  <header class="bg-indigo-900 text-white shadow-md sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="bg-indigo-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold tracking-wider text-indigo-200">EPA & DOPS</span>
+        <h1 class="text-lg md:text-xl font-bold tracking-tight">臨床評核排班管理系統</h1>
+        <span id="displayModeBadge" class="hidden text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded-full font-medium">展示版 (唯讀模式)</span>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-2 text-sm">
+        <button type="button" id="btnSwitchToAdmin" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 rounded-md transition font-medium border border-slate-600">
+          <i class="fa-solid fa-lock text-xs text-amber-400"></i> 返回後台管理
+        </button>
+
+        <!-- 1. 功能表 下拉選單 -->
+        <div class="relative nav-dropdown py-1">
+          <button type="button" class="inline-flex items-center gap-2 px-3.5 py-2 bg-indigo-800 hover:bg-indigo-700 text-white font-medium rounded-md shadow-xs transition border border-indigo-700/70">
+            <i class="fa-solid fa-bars text-xs text-indigo-300"></i>
+            <span>功能表</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-indigo-300"></i>
+          </button>
+          
+          <div class="nav-dropdown-menu hidden absolute right-0 mt-1 w-56 bg-white text-slate-800 rounded-lg shadow-xl border border-slate-200 py-1.5 z-50">
+            <button type="button" id="btnNewSessionMenu" class="admin-only w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-blue-700">
+              <i class="fa-solid fa-plus w-4 text-blue-600"></i>
+              <span>新增評核場次</span>
+            </button>
+            <button type="button" id="btnOpenShareModalMenu" class="admin-only w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-purple-700">
+              <i class="fa-solid fa-share-nodes w-4 text-purple-600"></i>
+              <span>展示版專屬連結</span>
+            </button>
+            <div class="border-t border-slate-100 my-1"></div>
+            <button type="button" id="btnExportImageMenu" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-emerald-700">
+              <i class="fa-solid fa-image w-4 text-emerald-600"></i>
+              <span>下載排班圖片 (僅週表)</span>
+            </button>
+            <button type="button" id="btnExportCSVMenu" class="admin-only w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-slate-700">
+              <i class="fa-solid fa-file-csv w-4 text-slate-500"></i>
+              <span>匯出 Excel (CSV)</span>
+            </button>
+            <div class="border-t border-slate-100 my-1 admin-only"></div>
+            <button type="button" id="btnExportBackupJSON" class="admin-only w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-amber-700">
+              <i class="fa-solid fa-download w-4 text-amber-600"></i>
+              <span>下載完整存檔 (.json)</span>
+            </button>
+            <button type="button" id="btnImportBackupJSON" class="admin-only w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-slate-700">
+              <i class="fa-solid fa-upload w-4 text-slate-600"></i>
+              <span>讀取存檔還原 (.json)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. 設定 下拉選單 -->
+        <div class="admin-only relative nav-dropdown py-1">
+          <button type="button" class="inline-flex items-center gap-2 px-3.5 py-2 bg-indigo-800 hover:bg-indigo-700 text-white font-medium rounded-md shadow-xs transition border border-indigo-700/70">
+            <i class="fa-solid fa-gear text-xs text-indigo-300"></i>
+            <span>設定</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-indigo-300"></i>
+          </button>
+          
+          <div class="nav-dropdown-menu hidden absolute right-0 mt-1 w-52 bg-white text-slate-800 rounded-lg shadow-xl border border-slate-200 py-1.5 z-50">
+            <button type="button" id="btnOpenConfigMenu" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-slate-700">
+              <i class="fa-solid fa-users-gear w-4 text-indigo-600"></i>
+              <span>名單設定</span>
+            </button>
+            <button type="button" id="btnOpenLinksConfigMenu" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-slate-700">
+              <i class="fa-solid fa-link w-4 text-emerald-600"></i>
+              <span>評量表連結</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 儲存按鈕 (頂部快捷儲存) -->
+        <button type="button" id="btnHeaderSaveAll" class="admin-only inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition font-medium shadow-sm text-xs">
+          <i class="fa-solid fa-floppy-disk"></i> 儲存存檔
+        </button>
+
+        <button type="button" id="btnNewSession" class="admin-only inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-md transition font-medium shadow-sm text-xs">
+          <i class="fa-solid fa-plus"></i> 新增評核
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 隱藏的 JSON 匯入檔案選擇器 -->
+  <input type="file" id="jsonFileInput" accept=".json" class="hidden">
+
+  <!-- 主內容容器 -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+    <!-- 週次管理與存檔列 -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-4 mb-5 flex flex-wrap items-center justify-between gap-4 no-print">
+      <div class="flex items-center flex-wrap gap-2.5">
+        <div class="flex items-center gap-1.5">
+          <label class="text-xs font-bold text-slate-500 flex items-center gap-1">
+            <i class="fa-solid fa-folder-open text-indigo-500"></i> 當前週次：
+          </label>
+          <select id="weekSelector" class="bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 min-w-[180px]"></select>
+        </div>
+        <button type="button" id="btnCreateNewWeek" class="admin-only inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-semibold shadow-2xs transition">
+          <i class="fa-solid fa-calendar-plus"></i> 新建一週排班表
+        </button>
+        <button type="button" id="btnSaveWeekSchedule" class="admin-only inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-xs font-semibold shadow-2xs transition">
+          <i class="fa-solid fa-floppy-disk"></i> 儲存本週排班
+        </button>
+        <button type="button" id="btnDeleteCurrentWeek" class="admin-only inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded text-xs font-medium border border-rose-200 transition" title="刪除目前選取的週次紀錄">
+          <i class="fa-regular fa-trash-can"></i> 刪除此週
+        </button>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-3">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-medium text-slate-500">設定起始週一：</span>
+          <input type="date" id="weekStartDatePicker" class="admin-only bg-slate-50 border border-slate-300 rounded px-2.5 py-1 text-xs font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-medium text-slate-500">週名稱：</span>
+          <input type="text" id="weekTitleInput" value="10/05 - 10/09 評核排程" class="bg-white border border-slate-300 rounded px-2.5 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 min-w-[170px]">
+        </div>
+      </div>
+    </div>
+
+    <!-- 存檔狀態與檢視切換列 -->
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-4 no-print">
+      <div class="text-xs text-slate-500 flex items-center flex-wrap gap-2">
+        <span id="saveStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+          <i class="fa-solid fa-circle-check text-emerald-500"></i>
+          <span id="saveStatusText">資料已即時自動存檔</span>
+        </span>
+        <span class="text-slate-400 hidden sm:inline">| 系統會即時寫入瀏覽器永久保存，亦可從「功能表」下載 .json 備份檔跨電腦還原。</span>
+      </div>
+
+      <div class="flex items-center gap-1 bg-slate-200 p-1 rounded-lg text-xs font-medium text-slate-600">
+        <button type="button" id="tabCalendar" class="px-3 py-1.5 rounded-md bg-white text-indigo-700 font-semibold shadow-sm transition">
+          <i class="fa-solid fa-calendar-week mr-1"></i> 週曆檢視
+        </button>
+        <button type="button" id="tabList" class="px-3 py-1.5 rounded-md hover:text-slate-900 transition">
+          <i class="fa-solid fa-list-ul mr-1"></i> 清單檢視
+        </button>
+        <button type="button" id="tabStats" class="admin-only px-3 py-1.5 rounded-md hover:text-slate-900 transition">
+          <i class="fa-solid fa-chart-pie mr-1"></i> 負荷統計
+        </button>
+      </div>
+    </div>
+
+    <!-- 排程總表區域 -->
+    <div id="scheduleTableCaptureArea" class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 md:p-6 mb-8">
+      <div class="border-b border-slate-200 pb-4 mb-5 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-xs uppercase tracking-wider font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">Schedule Board</span>
+          <h2 id="displayWeekTitle" class="text-xl md:text-2xl font-bold text-slate-900 mt-1">10/05 - 10/09 評核排程總表</h2>
+        </div>
+        <div class="hint-banner text-xs text-slate-400 flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-info text-blue-500"></i>
+          <span>點擊格子中的「＋新增」即可直接為該時段排入評核</span>
+        </div>
+      </div>
+
+      <div id="calendarViewContainer" class="overflow-x-auto">
+        <table class="w-full border-collapse border border-slate-300 text-sm">
+          <thead>
+            <tr id="calendarHeaderRow" class="bg-slate-100 text-slate-700 text-center font-semibold">
+              <th class="border border-slate-300 px-3 py-3 w-20 bg-slate-200/70">時段</th>
+            </tr>
+          </thead>
+          <tbody id="calendarTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="listViewContainer" class="hidden overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase bg-slate-50">
+              <th class="py-3 px-3">日期 / 時段</th>
+              <th class="py-3 px-3">評核項目</th>
+              <th class="py-3 px-3">受評學員 (PGY)</th>
+              <th class="py-3 px-3">評核教師</th>
+              <th class="py-3 px-3 text-right admin-only no-export">操作</th>
+            </tr>
+          </thead>
+          <tbody id="listTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+
+      <div id="statsViewContainer" class="hidden space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+            <h3 class="font-bold text-slate-800 text-sm mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-user-doctor text-indigo-600"></i> 教師本週評核場次統計
+            </h3>
+            <div id="teacherStatsList" class="space-y-2 text-xs"></div>
+          </div>
+          <div class="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+            <h3 class="font-bold text-slate-800 text-sm mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-graduation-cap text-emerald-600"></i> 學員本週受評次數統計
+            </h3>
+            <div id="studentStatsList" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 教師每週評核任務彙總 -->
+    <div id="teacherSummarySection" class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 md:p-6 mb-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-2 h-5 bg-indigo-600 rounded"></div>
+          <h3 class="text-base md:text-lg font-bold text-slate-800">教師每週評核任務彙總</h3>
+          <span class="text-xs text-slate-400 font-normal">（一位學員對應一張專屬評量表單超連結，點擊即可開啟）</span>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <button type="button" id="btnSelectAllTeachers" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded transition">全選</button>
+          <button type="button" id="btnClearTeachers" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded transition">清空</button>
+        </div>
+      </div>
+
+      <div class="mb-5 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+        <div class="text-xs font-semibold text-slate-600 mb-2 flex items-center gap-1.5">
+          <i class="fa-solid fa-filter text-indigo-500"></i> 請勾選教師姓名以顯示個人每週任務：
+        </div>
+        <div id="teacherCheckboxGroup" class="flex flex-wrap gap-2 text-xs"></div>
+      </div>
+
+      <div id="teacherSummaryCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+      <div id="noTeacherSelectedAlert" class="hidden text-center py-8 text-slate-400 text-sm">
+        <i class="fa-regular fa-hand-pointer mr-1"></i> 請於上方勾選欲查閱任務的教師姓名
+      </div>
+    </div>
+  </main>
+
+  <div class="fixed bottom-6 left-6 z-40 flex items-center gap-2 no-print">
+    <button type="button" id="btnFloatingRefresh" title="即時重新渲染畫面並重整名單" class="flex items-center gap-2 px-4 py-2.5 bg-slate-900/90 hover:bg-slate-900 text-white rounded-full shadow-lg hover:shadow-xl backdrop-blur-sm border border-slate-700/60 transition-all active:scale-95 group text-sm font-medium">
+      <i id="floatingRefreshIcon" class="fa-solid fa-arrows-rotate text-emerald-400 transition-transform group-hover:rotate-180"></i>
+      <span>即時重整名單與排程</span>
+    </button>
+  </div>
+
+  <!-- 彈出視窗 1：展示版連結 -->
+  <div id="shareLinkModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+      <div class="bg-purple-900 text-white px-5 py-4 flex items-center justify-between">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i class="fa-solid fa-link text-purple-300"></i> 展示版專屬獨立連結
+        </h3>
+        <button type="button" id="btnCloseShareModal" class="text-purple-200 hover:text-white text-xl">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          此連結為<strong>純唯讀展示模式</strong>，排程總表不可新增/修改，且已完整鎖定當前這週的排班資料與最新評量表連結，適合直接複製並傳送到 LINE 或公佈群組：
+        </p>
+
+        <div class="flex items-center gap-2">
+          <input type="text" id="shareUrlInput" readonly class="w-full bg-slate-50 border border-slate-300 rounded-md p-2.5 text-xs text-slate-700 font-mono focus:outline-none select-all">
+          <button type="button" id="btnCopyShareUrl" class="shrink-0 px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-md text-xs shadow-sm transition flex items-center gap-1.5">
+            <i class="fa-regular fa-copy"></i> 複製連結
+          </button>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800 space-y-1">
+          <div class="font-bold flex items-center gap-1"><i class="fa-solid fa-circle-info"></i> 展示版特色：</div>
+          <ul class="list-disc list-inside space-y-0.5 text-amber-700">
+            <li>排班總表格完全唯讀（無新增/編輯按鈕）。</li>
+            <li>下方教師任務已自動為每位學員產生獨立表單超連結（學員名_項目）。</li>
+          </ul>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" id="btnPreviewShareUrl" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded font-medium">在新分頁開啟測試</button>
+          <button type="button" id="btnDismissShareModal" class="px-3.5 py-1.5 bg-slate-800 text-white text-xs rounded font-medium">關閉</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈出視窗 2：新增 / 編輯場次 -->
+  <div id="sessionModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+      <div class="bg-slate-50 px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modalTitle" class="font-bold text-slate-800 text-base">新增評核場次</h3>
+        <button type="button" id="btnCloseModal" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+      </div>
+      <form id="sessionForm" class="p-5 space-y-4 text-sm">
+        <input type="hidden" id="editSessionId">
+        
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">評核日期 (自動對應當前週)</label>
+            <select id="modalDate" class="w-full border border-slate-300 rounded-md p-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">時段</label>
+            <select id="modalTimeSlot" class="w-full border border-slate-300 rounded-md p-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white">
+              <option value="morning">上午 (早)</option>
+              <option value="afternoon">下午 (午)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">評核項目</label>
+          <select id="modalCategory" class="w-full border border-slate-300 rounded-md p-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">受評學員 (PGY) - 點選直接加入</label>
+          <div class="flex gap-2">
+            <select id="studentDropdown" class="flex-1 border border-slate-300 rounded-md p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white">
+              <option value="">-- 點擊選擇學員加入 --</option>
+            </select>
+            <button type="button" id="btnAddStudentTag" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md text-xs font-medium text-slate-700">加入</button>
+          </div>
+          <div id="selectedStudentsChips" class="flex flex-wrap gap-1.5 mt-2 min-h-[30px] p-2 bg-slate-50 border border-slate-200 rounded-md"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">評核教師 - 點選直接加入</label>
+          <div class="flex gap-2">
+            <select id="teacherDropdown" class="flex-1 border border-slate-300 rounded-md p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white">
+              <option value="">-- 點擊選擇教師加入 --</option>
+            </select>
+            <button type="button" id="btnAddTeacherTag" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md text-xs font-medium text-slate-700">加入</button>
+          </div>
+          <div id="selectedTeachersChips" class="flex flex-wrap gap-1.5 mt-2 min-h-[30px] p-2 bg-slate-50 border border-slate-200 rounded-md"></div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+          <button type="button" id="btnDeleteSession" class="text-rose-600 hover:text-rose-700 font-medium text-xs px-2 py-1 hidden">
+            <i class="fa-regular fa-trash-can mr-1"></i> 刪除此場次
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="btnCancelModal" class="px-3 py-1.5 border border-slate-300 text-slate-600 rounded-md hover:bg-slate-100">取消</button>
+            <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md font-medium shadow-sm">
+              <i class="fa-solid fa-floppy-disk mr-1"></i> 儲存並存檔
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 彈出視窗 3：名單設定 (含儲存存檔功能) -->
+  <div id="configModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="bg-slate-50 px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+          <i class="fa-solid fa-users-gear text-indigo-600"></i> 名單名冊設定
+        </h3>
+        <button type="button" id="btnCloseConfigModal" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">評核教師名冊 (以頓號或逗號隔開)</label>
+          <textarea id="configTeachersInput" rows="3" class="w-full border border-slate-300 rounded p-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"></textarea>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">PGY 學員名冊 (以頓號或逗號隔開)</label>
+          <textarea id="configStudentsInput" rows="3" class="w-full border border-slate-300 rounded p-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"></textarea>
+        </div>
+        <div class="bg-indigo-50 border border-indigo-100 rounded p-2.5 text-[11px] text-indigo-700 flex items-center gap-1.5">
+          <i class="fa-solid fa-shield-check text-indigo-500"></i>
+          <span>點擊儲存後將立即寫入存檔，下次開啟網頁自動載入最新名單。</span>
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+          <button type="button" id="btnCancelConfig" class="px-3 py-1.5 border border-slate-300 text-slate-600 rounded hover:bg-slate-100">取消</button>
+          <button type="button" id="btnSaveConfig" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded font-medium shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-floppy-disk"></i> 儲存名單並存檔
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈出視窗 4：評量表連結設定 (含儲存存檔功能) -->
+  <div id="linksConfigModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200">
+      <div class="bg-emerald-900 text-white px-5 py-4 flex items-center justify-between">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i class="fa-solid fa-link text-emerald-300"></i> 評量表與系統超連結設定
+        </h3>
+        <button type="button" id="btnCloseLinksConfigModal" class="text-emerald-200 hover:text-white text-xl">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <p class="text-slate-500 leading-relaxed">
+          您可以隨時在此修改各評核項目對應的線上表單（Google 表單或 CTS 系統），亦可新增自訂的評核項目。下方老師任務欄會自動以 <strong>「學員名_項目名稱」</strong> 產生專屬超連結按鈕：
+        </p>
+
+        <div id="evaluationLinksList" class="space-y-3 max-h-72 overflow-y-auto pr-1"></div>
+
+        <div class="pt-2 flex items-center justify-between flex-wrap gap-2">
+          <button type="button" id="btnAddNewLinkRow" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded font-semibold transition">
+            <i class="fa-solid fa-plus text-xs"></i> 新增評核項目與連結
+          </button>
+          <span class="text-[11px] text-slate-400">支援貼上任意 Google 表單或系統網址</span>
+        </div>
+
+        <div class="bg-emerald-50 border border-emerald-200 rounded p-2.5 text-[11px] text-emerald-800 flex items-center gap-1.5">
+          <i class="fa-solid fa-shield-check text-emerald-600"></i>
+          <span>點擊「儲存評量表並存檔」後立即永久保存，下次開啟無需重新設定。</span>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+          <button type="button" id="btnCancelLinksConfig" class="px-3 py-1.5 border border-slate-300 text-slate-600 rounded hover:bg-slate-100">取消</button>
+          <button type="button" id="btnSaveLinksConfig" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-medium shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-floppy-disk"></i> 儲存評量表並存檔
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-lg shadow-xl opacity-0 transition-opacity pointer-events-none z-50 flex items-center gap-2">
+    <i class="fa-solid fa-check text-emerald-400"></i>
+    <span id="toastMsg">通知訊息</span>
+  </div>
+
+  <script>
+    var DEFAULT_EVALUATION_LINKS = {
+      'EPA發藥': 'https://docs.google.com/forms/d/e/1FAIpQLSfNnVcWIBGOqpYGAS7r2U_puBsiSujMK32bqd6MOSUCqw3_0Q/viewform?usp=header',
+      'EPA覆核': 'https://docs.google.com/forms/d/e/1FAIpQLSf2TF9p1V2tQnEULziYYFDLcli47vtJmH7-G4SrHQNix3Czdg/viewform?usp=header',
+      'DOPS調劑(CEPO)': 'https://cts.tsgh.ndmctsgh.edu.tw/',
+      'EPA外用': 'https://docs.google.com/forms/d/e/1FAIpQLSdNCB59ON64s2rflPTjuj_5-SIhpMRUwh7wPL9MzMNoEOVT-Q/viewform?usp=header'
+    };
+
+    var evaluationLinks = Object.assign({}, DEFAULT_EVALUATION_LINKS);
+
+    var CATEGORY_STYLES = {
+      'EPA發藥': { badgeBg: 'bg-amber-100', badgeText: 'text-amber-800', border: 'border-amber-300' },
+      'EPA覆核': { badgeBg: 'bg-emerald-100', badgeText: 'text-emerald-800', border: 'border-emerald-300' },
+      'DOPS調劑(CEPO)': { badgeBg: 'bg-blue-100', badgeText: 'text-blue-800', border: 'border-blue-300' },
+      'EPA外用': { badgeBg: 'bg-purple-100', badgeText: 'text-purple-800', border: 'border-purple-300' }
+    };
+
+    var isDisplayMode = false;
+    var selectedTeacherFilters = new Set();
+
+    var teachers = ['丞凱', '著憶', '芯瑜', '立梅', '俐安', '馥瑄'];
+    var students = ['逸賢', '舒婷', '聖峰', '炤宇', '皓勛', '士軒', '映萱', '品臻', '瑋曈', '宜靖', '蓁均', '妤倢', '瑜軒', '妤柔'];
+    var categories = Object.keys(DEFAULT_EVALUATION_LINKS);
+
+    var defaultSampleWeek = {
+      id: 'week_20261005',
+      title: '10/05 - 10/09 評核排程',
+      startDate: '2026-10-05',
+      dates: [
+        { id: '10/05', label: '10/05 (一)' },
+        { id: '10/06', label: '10/06 (二)' },
+        { id: '10/07', label: '10/07 (三)' },
+        { id: '10/08', label: '10/08 (四)' },
+        { id: '10/09', label: '10/09 (五)' }
+      ],
+      sessions: [
+        { id: 's1', date: '10/06', timeSlot: 'afternoon', category: 'EPA覆核', students: ['皓勛', '映萱'], teachers: ['俐安', '著憶', '芯瑜'] },
+        { id: 's2', date: '10/06', timeSlot: 'afternoon', category: 'DOPS調劑(CEPO)', students: ['品臻', '瑋曈', '宜靖'], teachers: ['俐安', '著憶'] },
+        { id: 's3', date: '10/06', timeSlot: 'afternoon', category: 'EPA外用', students: ['妤柔'], teachers: ['俐安', '著憶'] },
+        { id: 's4', date: '10/07', timeSlot: 'morning', category: 'EPA發藥', students: ['逸賢'], teachers: ['丞凱', '著憶'] },
+        { id: 's5', date: '10/07', timeSlot: 'morning', category: 'EPA覆核', students: ['舒婷'], teachers: ['丞凱', '著憶'] },
+        { id: 's6', date: '10/07', timeSlot: 'afternoon', category: 'EPA發藥', students: ['炤宇', '皓勛'], teachers: ['丞凱', '馥瑄'] },
+        { id: 's7', date: '10/07', timeSlot: 'afternoon', category: 'DOPS調劑(CEPO)', students: ['蓁均', '妤倢', '瑜軒'], teachers: ['丞凱', '馥瑄'] },
+        { id: 's8', date: '10/07', timeSlot: 'afternoon', category: 'EPA外用', students: ['宜靖'], teachers: ['丞凱', '馥瑄'] },
+        { id: 's9', date: '10/08', timeSlot: 'morning', category: 'EPA覆核', students: ['聖峰'], teachers: ['丞凱', '芯瑜', '著憶'] },
+        { id: 's10', date: '10/08', timeSlot: 'afternoon', category: 'EPA發藥', students: ['士軒'], teachers: ['俐安', '馥瑄'] },
+        { id: 's11', date: '10/08', timeSlot: 'afternoon', category: 'DOPS調劑(CEPO)', students: ['妤柔', '逸賢'], teachers: ['俐安', '馥瑄'] },
+        { id: 's12', date: '10/08', timeSlot: 'afternoon', category: 'EPA外用', students: ['蓁均', '舒婷', '妤倢'], teachers: ['俐安', '馥瑄'] },
+        { id: 's13', date: '10/09', timeSlot: 'morning', category: 'EPA覆核', students: ['逸賢'], teachers: ['著憶', '立梅'] }
+      ]
+    };
+
+    var weeksStore = [];
+    var currentWeekId = '';
+
+    function getFormattedNow() {
+      var now = new Date();
+      var hh = String(now.getHours()).padStart(2, '0');
+      var mm = String(now.getMinutes()).padStart(2, '0');
+      var ss = String(now.getSeconds()).padStart(2, '0');
+      return hh + ':' + mm + ':' + ss;
+    }
+
+    function updateSaveStatusUI(customMsg) {
+      var statusText = document.getElementById('saveStatusText');
+      if (statusText) {
+        statusText.textContent = customMsg || ('已即時存檔 (' + getFormattedNow() + ')');
+      }
+    }
+
+    function computeWeekDaysFromMonday(startDateStr) {
+      var parts = startDateStr.split('-');
+      var start = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      var dayNames = ['一', '二', '三', '四', '五'];
+      var weekDates = [];
+
+      for (var i = 0; i < 5; i++) {
+        var d = new Date(start);
+        d.setDate(start.getDate() + i);
+        var mm = String(d.getMonth() + 1).padStart(2, '0');
+        var dd = String(d.getDate()).padStart(2, '0');
+        weekDates.push({
+          id: mm + '/' + dd,
+          label: mm + '/' + dd + ' (' + dayNames[i] + ')'
+        });
+      }
+      return weekDates;
+    }
+
+    function loadStorage() {
+      try {
+        var savedWeeks = localStorage.getItem('tsgh_pharmacy_eval_weeks');
+        var savedCurrentId = localStorage.getItem('tsgh_pharmacy_current_week_id');
+        var savedTeachers = localStorage.getItem('tsgh_pharmacy_teachers');
+        var savedStudents = localStorage.getItem('tsgh_pharmacy_students');
+        var savedLinks = localStorage.getItem('tsgh_pharmacy_eval_links');
+
+        if (savedTeachers) {
+          try { teachers = JSON.parse(savedTeachers); } catch(e) {}
+        }
+        if (savedStudents) {
+          try { students = JSON.parse(savedStudents); } catch(e) {}
+        }
+        if (savedLinks) {
+          try {
+            evaluationLinks = JSON.parse(savedLinks);
+            categories = Object.keys(evaluationLinks);
+          } catch(e) {}
+        }
+
+        if (savedWeeks) {
+          try {
+            weeksStore = JSON.parse(savedWeeks);
+          } catch(e) {
+            weeksStore = [JSON.parse(JSON.stringify(defaultSampleWeek))];
+          }
+        } else {
+          weeksStore = [JSON.parse(JSON.stringify(defaultSampleWeek))];
+        }
+
+        if (!Array.isArray(weeksStore) || weeksStore.length === 0) {
+          weeksStore = [JSON.parse(JSON.stringify(defaultSampleWeek))];
+        }
+
+        weeksStore.forEach(function(w) {
+          if (!w.startDate) w.startDate = '2026-10-05';
+          if (!Array.isArray(w.dates) || w.dates.length === 0) {
+            w.dates = computeWeekDaysFromMonday(w.startDate);
+          }
+          if (!Array.isArray(w.sessions)) w.sessions = [];
+          if (!w.title) w.title = w.dates[0].id + ' - ' + w.dates[4].id + ' 評核排程';
+        });
+
+        if (savedCurrentId && weeksStore.some(function(w) { return w.id === savedCurrentId; })) {
+          currentWeekId = savedCurrentId;
+        } else {
+          currentWeekId = weeksStore[0].id;
+        }
+      } catch(err) {
+        console.error("loadStorage error", err);
+        weeksStore = [JSON.parse(JSON.stringify(defaultSampleWeek))];
+        currentWeekId = weeksStore[0].id;
+      }
+    }
+
+    function saveStorage(customFeedback) {
+      try {
+        localStorage.setItem('tsgh_pharmacy_eval_weeks', JSON.stringify(weeksStore));
+        localStorage.setItem('tsgh_pharmacy_current_week_id', currentWeekId);
+        localStorage.setItem('tsgh_pharmacy_teachers', JSON.stringify(teachers));
+        localStorage.setItem('tsgh_pharmacy_students', JSON.stringify(students));
+        localStorage.setItem('tsgh_pharmacy_eval_links', JSON.stringify(evaluationLinks));
+        updateSaveStatusUI(customFeedback);
+      } catch(e) {
+        console.warn("Storage write error", e);
+        alert('瀏覽器儲存空間寫入失敗，建議使用「功能表 -> 下載完整存檔 (.json)」保存資料！');
+      }
+    }
+
+    function getCurrentWeek() {
+      var cur = weeksStore.find(function(w) { return w.id === currentWeekId; });
+      if (!cur) {
+        cur = weeksStore[0];
+        if (cur) currentWeekId = cur.id;
+      }
+      if (!cur) {
+        cur = JSON.parse(JSON.stringify(defaultSampleWeek));
+        weeksStore = [cur];
+        currentWeekId = cur.id;
+      }
+      if (!cur.startDate) cur.startDate = '2026-10-05';
+      if (!Array.isArray(cur.dates) || cur.dates.length === 0) {
+        cur.dates = computeWeekDaysFromMonday(cur.startDate);
+      }
+      if (!Array.isArray(cur.sessions)) cur.sessions = [];
+      return cur;
+    }
+
+    function updateWeekSelectorUI() {
+      var sel = document.getElementById('weekSelector');
+      sel.innerHTML = '';
+      weeksStore.forEach(function(w) {
+        var opt = document.createElement('option');
+        opt.value = w.id;
+        opt.textContent = w.title || w.id;
+        if (w.id === currentWeekId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function createNewWeek() {
+      var cur = getCurrentWeek();
+      var nextStartDateStr = '2026-10-12';
+
+      if (cur && cur.startDate) {
+        var parts = cur.startDate.split('-');
+        var lastDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        lastDate.setDate(lastDate.getDate() + 7);
+        var y = lastDate.getFullYear();
+        var m = String(lastDate.getMonth() + 1).padStart(2, '0');
+        var d = String(lastDate.getDate()).padStart(2, '0');
+        nextStartDateStr = y + '-' + m + '-' + d;
+      }
+
+      var generatedDates = computeWeekDaysFromMonday(nextStartDateStr);
+      var titleDefault = generatedDates[0].id + ' - ' + generatedDates[4].id + ' 評核排程';
+      var weekId = 'week_' + nextStartDateStr.replace(/-/g, '') + '_' + Date.now();
+
+      var newWeek = {
+        id: weekId,
+        title: titleDefault,
+        startDate: nextStartDateStr,
+        dates: generatedDates,
+        sessions: []
+      };
+
+      weeksStore.unshift(newWeek);
+      currentWeekId = weekId;
+      saveStorage('已建立新週表並自動存檔 (' + getFormattedNow() + ')');
+
+      updateWeekSelectorUI();
+      syncInputsFromCurrentWeek();
+      refreshAllViews();
+      showToast('已成功建立「' + titleDefault + '」新排班表並存檔！');
+    }
+
+    function syncInputsFromCurrentWeek() {
+      var cur = getCurrentWeek();
+      if (!cur) return;
+      document.getElementById('weekTitleInput').value = cur.title || '';
+      document.getElementById('displayWeekTitle').textContent = cur.title || '臨床評核排程總表';
+      document.getElementById('weekStartDatePicker').value = cur.startDate || '2026-10-05';
+    }
+
+    function showToast(msg) {
+      var toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(function() { toast.classList.add('opacity-0'); }, 2500);
+    }
+
+    function getCategoryStyle(cat) {
+      return CATEGORY_STYLES[cat] || { badgeBg: 'bg-slate-100', badgeText: 'text-slate-700', border: 'border-slate-300' };
+    }
+
+    function getCategoryLink(cat) {
+      if (evaluationLinks[cat]) return evaluationLinks[cat];
+      for (var key in evaluationLinks) {
+        if (cat.indexOf(key) !== -1) return evaluationLinks[key];
+      }
+      return null;
+    }
+
+    function checkUrlMode() {
+      var hash = window.location.hash;
+      if (hash.indexOf('view=display') !== -1) {
+        isDisplayMode = true;
+        document.body.classList.add('is-display-mode');
+        document.getElementById('displayModeBadge').classList.remove('hidden');
+        document.getElementById('btnSwitchToAdmin').classList.remove('hidden');
+        document.getElementById('weekTitleInput').setAttribute('readonly', 'true');
+        document.getElementById('weekTitleInput').classList.add('bg-slate-100', 'cursor-not-allowed');
+        document.getElementById('weekStartDatePicker').setAttribute('disabled', 'true');
+        document.getElementById('weekStartDatePicker').classList.add('bg-slate-100', 'cursor-not-allowed');
+
+        var match = hash.match(/data=([^&]+)/);
+        if (match && match[1]) {
+          try {
+            var decoded = JSON.parse(decodeURIComponent(escape(atob(match[1]))));
+            if (decoded.currentWeek) {
+              var incoming = decoded.currentWeek;
+              var existIdx = weeksStore.findIndex(function(w) { return w.id === incoming.id; });
+              if (existIdx !== -1) {
+                weeksStore[existIdx] = incoming;
+              } else {
+                weeksStore.unshift(incoming);
+              }
+              currentWeekId = incoming.id;
+            }
+            if (decoded.teachers) teachers = decoded.teachers;
+            if (decoded.students) students = decoded.students;
+            if (decoded.evaluationLinks) {
+              evaluationLinks = decoded.evaluationLinks;
+              categories = Object.keys(evaluationLinks);
+            }
+          } catch(e) {
+            console.error("Payload decode error:", e);
+          }
+        }
+      } else {
+        isDisplayMode = false;
+        document.body.classList.remove('is-display-mode');
+        document.getElementById('displayModeBadge').classList.add('hidden');
+        document.getElementById('btnSwitchToAdmin').classList.add('hidden');
+        document.getElementById('weekTitleInput').removeAttribute('readonly');
+        document.getElementById('weekTitleInput').classList.remove('bg-slate-100', 'cursor-not-allowed');
+        document.getElementById('weekStartDatePicker').removeAttribute('disabled');
+        document.getElementById('weekStartDatePicker').classList.remove('bg-slate-100', 'cursor-not-allowed');
+      }
+    }
+
+    function renderCalendar() {
+      var cur = getCurrentWeek();
+      var theadRow = document.getElementById('calendarHeaderRow');
+      var tbody = document.getElementById('calendarTableBody');
+      
+      theadRow.innerHTML = '<th class="border border-slate-300 px-3 py-3 w-20 bg-slate-200/70">時段</th>';
+      cur.dates.forEach(function(d) {
+        var th = document.createElement('th');
+        th.className = 'border border-slate-300 px-3 py-3 w-1/5 min-w-[170px]';
+        th.textContent = d.label;
+        theadRow.appendChild(th);
+      });
+
+      tbody.innerHTML = '';
+      var timeSlots = [
+        { id: 'morning', label: '上午', sub: '(早)' },
+        { id: 'afternoon', label: '下午', sub: '(午)' }
+      ];
+
+      timeSlots.forEach(function(slot) {
+        var tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/40 transition';
+
+        var tdHeader = document.createElement('td');
+        tdHeader.className = 'border border-slate-300 p-2 text-center bg-slate-50 font-medium text-slate-700 align-middle';
+        tdHeader.innerHTML = '<span class="text-base font-bold">' + slot.label + '</span><br><span class="text-xs text-slate-400 font-mono">' + slot.sub + '</span>';
+        tr.appendChild(tdHeader);
+
+        cur.dates.forEach(function(d) {
+          var td = document.createElement('td');
+          td.className = 'border border-slate-300 p-2 align-top bg-white min-h-[140px]';
+
+          var slotSessions = (cur.sessions || []).filter(function(s) { return s.date === d.id && s.timeSlot === slot.id; });
+          var container = document.createElement('div');
+          container.className = 'flex flex-col gap-2 min-h-[110px]';
+
+          if (slotSessions.length === 0) {
+            var emptyHint = document.createElement('div');
+            emptyHint.className = 'empty-slot-placeholder flex-1 flex items-center justify-center text-xs text-slate-300 italic';
+            emptyHint.textContent = '無排班';
+            container.appendChild(emptyHint);
+          } else {
+            slotSessions.forEach(function(session) {
+              var card = document.createElement('div');
+              var style = getCategoryStyle(session.category);
+              card.className = 'border-l-4 ' + style.border + ' bg-white shadow-xs rounded p-2 text-xs border border-slate-200 hover:shadow-md transition relative group';
+
+              card.innerHTML = 
+                '<div class="flex items-center justify-between mb-1">' +
+                  '<span class="font-bold px-1.5 py-0.5 rounded text-[11px] ' + style.badgeBg + ' ' + style.badgeText + '">' + session.category + '</span>' +
+                  '<div class="card-action-btn flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">' +
+                    '<button type="button" class="btn-edit-item text-slate-400 hover:text-indigo-600 p-0.5" title="編輯"><i class="fa-solid fa-pen"></i></button>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="text-slate-800 font-semibold mb-1">' +
+                  (session.students || []).join('、') +
+                '</div>' +
+                '<div class="text-[11px] text-slate-500 flex items-start gap-1">' +
+                  '<span class="text-slate-400 shrink-0">師：</span>' +
+                  '<span class="text-indigo-900 font-medium">' + (session.teachers || []).join('、') + '</span>' +
+                '</div>';
+              
+              card.querySelector('.btn-edit-item').onclick = function() { editSession(session.id); };
+              container.appendChild(card);
+            });
+          }
+
+          var btnAdd = document.createElement('button');
+          btnAdd.type = 'button';
+          btnAdd.className = 'btn-add-slot no-export mt-auto w-full py-1 text-center text-xs text-slate-400 hover:text-indigo-600 hover:bg-indigo-50/60 rounded border border-dashed border-slate-200 transition';
+          btnAdd.innerHTML = '<i class="fa-solid fa-plus text-[10px]"></i> 新增';
+          btnAdd.onclick = function() { openSessionModalFor(d.id, slot.id); };
+          container.appendChild(btnAdd);
+
+          td.appendChild(container);
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderList() {
+      var cur = getCurrentWeek();
+      var tbody = document.getElementById('listTableBody');
+      tbody.innerHTML = '';
+
+      var sorted = (cur.sessions || []).slice().sort(function(a, b) {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        return a.timeSlot === 'morning' ? -1 : 1;
+      });
+
+      if (sorted.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">目前本週尚無任何評核場次</td></tr>';
+        return;
+      }
+
+      sorted.forEach(function(s) {
+        var tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/80 transition';
+        var dateObj = cur.dates.find(function(d) { return d.id === s.date; });
+        var dateStr = dateObj ? dateObj.label : s.date;
+        var timeSlotLabel = s.timeSlot === 'morning' ? '<span class="text-amber-600 font-semibold">上午</span>' : '<span class="text-blue-600 font-semibold">下午</span>';
+        var style = getCategoryStyle(s.category);
+
+        tr.innerHTML = 
+          '<td class="py-2.5 px-3 font-medium text-slate-700">' + dateStr + ' ' + timeSlotLabel + '</td>' +
+          '<td class="py-2.5 px-3">' +
+            '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold ' + style.badgeBg + ' ' + style.badgeText + '">' + s.category + '</span>' +
+          '</td>' +
+          '<td class="py-2.5 px-3 font-semibold text-slate-800">' + (s.students || []).join('、') + '</td>' +
+          '<td class="py-2.5 px-3 text-indigo-900">' + (s.teachers || []).join('、') + '</td>' +
+          '<td class="py-2.5 px-3 text-right admin-only no-export">' +
+            '<button type="button" class="btn-list-edit text-slate-400 hover:text-indigo-600 text-xs px-2 py-1"><i class="fa-solid fa-pen"></i></button>' +
+            '<button type="button" class="btn-list-delete text-slate-400 hover:text-rose-600 text-xs px-2 py-1"><i class="fa-regular fa-trash-can"></i></button>' +
+          '</td>';
+
+        tr.querySelector('.btn-list-edit').onclick = function() { editSession(s.id); };
+        tr.querySelector('.btn-list-delete').onclick = function() { deleteSessionDirect(s.id); };
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderStats() {
+      var cur = getCurrentWeek();
+      var teacherCounts = {};
+      var studentCounts = {};
+
+      teachers.forEach(function(t) { teacherCounts[t] = 0; });
+      students.forEach(function(s) { studentCounts[s] = 0; });
+
+      (cur.sessions || []).forEach(function(sess) {
+        (sess.teachers || []).forEach(function(t) { teacherCounts[t] = (teacherCounts[t] || 0) + 1; });
+        (sess.students || []).forEach(function(s) { studentCounts[s] = (studentCounts[s] || 0) + 1; });
+      });
+
+      var tContainer = document.getElementById('teacherStatsList');
+      tContainer.innerHTML = '';
+      Object.entries(teacherCounts).sort(function(a,b) { return b[1] - a[1]; }).forEach(function(pair) {
+        var div = document.createElement('div');
+        div.className = 'flex items-center justify-between bg-white p-2 rounded border border-slate-200';
+        div.innerHTML = 
+          '<span class="font-medium text-slate-700">' + pair[0] + ' 老師</span>' +
+          '<span class="font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">' + pair[1] + ' 場</span>';
+        tContainer.appendChild(div);
+      });
+
+      var sContainer = document.getElementById('studentStatsList');
+      sContainer.innerHTML = '';
+      Object.entries(studentCounts).sort(function(a,b) { return b[1] - a[1]; }).forEach(function(pair) {
+        var div = document.createElement('div');
+        div.className = 'flex items-center justify-between bg-white p-2 rounded border border-slate-200';
+        div.innerHTML = 
+          '<span class="font-medium text-slate-700">' + pair[0] + '</span>' +
+          '<span class="font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">' + pair[1] + ' 項評核</span>';
+        sContainer.appendChild(div);
+      });
+    }
+
+    function renderTeacherFilterGroup() {
+      var group = document.getElementById('teacherCheckboxGroup');
+      group.innerHTML = '';
+
+      teachers.forEach(function(t) {
+        var isChecked = selectedTeacherFilters.has(t);
+        var label = document.createElement('label');
+        label.className = 'cursor-pointer px-3 py-1.5 rounded-full border transition flex items-center gap-1.5 select-none ' +
+          (isChecked 
+            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' 
+            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100');
+
+        label.innerHTML = 
+          '<input type="checkbox" value="' + t + '" class="hidden" ' + (isChecked ? 'checked' : '') + '>' +
+          '<i class="fa-solid ' + (isChecked ? 'fa-check-circle' : 'fa-circle-notch text-slate-300') + ' text-xs"></i>' +
+          '<span>' + t + ' 老師</span>';
+
+        label.querySelector('input').addEventListener('change', function(e) {
+          if (e.target.checked) {
+            selectedTeacherFilters.add(t);
+          } else {
+            selectedTeacherFilters.delete(t);
+          }
+          renderTeacherFilterGroup();
+          renderTeacherWeeklySummary();
+        });
+
+        group.appendChild(label);
+      });
+    }
+
+    // 核心功能 2：在老師介面欄，一位學員對應一個表單超連結按鈕
+    // 顯示名稱自動轉為：「學員名_項目名稱」（例如：柏勳_EPA覆核），並統一顯示綠底深綠字底線膠囊按鈕
+    function renderTeacherWeeklySummary() {
+      var cur = getCurrentWeek();
+      var container = document.getElementById('teacherSummaryCards');
+      var emptyAlert = document.getElementById('noTeacherSelectedAlert');
+      container.innerHTML = '';
+
+      if (selectedTeacherFilters.size === 0) {
+        emptyAlert.classList.remove('hidden');
+        return;
+      } else {
+        emptyAlert.classList.add('hidden');
+      }
+
+      teachers.forEach(function(teacher) {
+        if (!selectedTeacherFilters.has(teacher)) return;
+
+        var teacherSessions = (cur.sessions || [])
+          .filter(function(s) { return (s.teachers || []).indexOf(teacher) !== -1; })
+          .sort(function(a, b) {
+            if (a.date !== b.date) return a.date.localeCompare(b.date);
+            return a.timeSlot === 'morning' ? -1 : 1;
+          });
+
+        // 計算總表單數量（每位學員算 1 張表單）
+        var totalFormsCount = 0;
+        teacherSessions.forEach(function(sess) {
+          totalFormsCount += (sess.students || []).length;
+        });
+
+        var card = document.createElement('div');
+        card.className = 'bg-slate-50/70 border border-slate-200 rounded-lg p-3.5 flex flex-col justify-between hover:border-slate-300 transition';
+
+        var listHtml = '';
+        if (teacherSessions.length === 0) {
+          listHtml = '<div class="text-xs text-slate-400 italic py-3 text-center">本週暫無安排評核任務</div>';
+        } else {
+          listHtml = '<ul class="space-y-2.5 mt-2 text-xs">';
+          teacherSessions.forEach(function(sess) {
+            var timeSlotText = sess.timeSlot === 'morning' ? '早' : '午';
+            var style = getCategoryStyle(sess.category);
+            var rawLink = getCategoryLink(sess.category);
+            var sessionStudents = sess.students || [];
+
+            // 為每一位學員生成獨立的表單按鈕：學員名_評核項目
+            var studentLinksHtml = '<div class="flex flex-wrap gap-1.5 mt-1.5">';
+            sessionStudents.forEach(function(studName) {
+              var displayLabel = studName + '_' + sess.category;
+              if (rawLink) {
+                // 若網址內有 {student} 預填參數可自動替換
+                var finalUrl = rawLink.replace(/\{student\}/g, encodeURIComponent(studName));
+                studentLinksHtml += 
+                  '<a href="' + finalUrl + '" target="_blank" rel="noopener noreferrer" title="開啟 ' + displayLabel + ' 評量表單" ' +
+                  'class="inline-flex items-center gap-1 font-bold px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-900 hover:bg-emerald-200/80 underline underline-offset-2 decoration-emerald-800 decoration-1 transition shadow-2xs">' +
+                    '<span>' + displayLabel + '</span>' +
+                    '<i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-emerald-800"></i>' +
+                  '</a>';
+              } else {
+                studentLinksHtml += 
+                  '<span class="inline-flex items-center gap-1 font-bold px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-900 underline underline-offset-2 decoration-emerald-800 decoration-1">' +
+                    displayLabel +
+                  '</span>';
+              }
+            });
+            studentLinksHtml += '</div>';
+
+            listHtml += 
+              '<li class="flex flex-col bg-white p-2.5 rounded border border-slate-200 shadow-2xs">' +
+                '<div class="flex items-center justify-between">' +
+                  '<span class="font-bold text-slate-700">' + sess.date + ' (' + timeSlotText + ')</span>' +
+                  '<span class="text-[11px] font-semibold px-1.5 py-0.5 rounded ' + style.badgeBg + ' ' + style.badgeText + '">' + sess.category + ' (' + sessionStudents.length + '份)</span>' +
+                '</div>' +
+                '<div class="text-[11px] text-slate-400 mt-1">點擊下方學員專屬連結填寫表單：</div>' +
+                studentLinksHtml +
+              '</li>';
+          });
+          listHtml += '</ul>';
+        }
+
+        card.innerHTML = 
+          '<div>' +
+            '<div class="flex items-center justify-between border-b border-slate-200 pb-2">' +
+              '<span class="font-bold text-slate-900 text-sm flex items-center gap-1.5">' +
+                '<i class="fa-solid fa-user-tie text-indigo-600"></i> ' + teacher + ' 老師' +
+              '</span>' +
+              '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ' + (totalFormsCount > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-500') + '">' +
+                '共 ' + totalFormsCount + ' 份表單' +
+              '</span>' +
+            '</div>' +
+            listHtml +
+          '</div>';
+
+        container.appendChild(card);
+      });
+    }
+
+    function refreshAllViews() {
+      renderCalendar();
+      renderList();
+      renderStats();
+      renderTeacherFilterGroup();
+      renderTeacherWeeklySummary();
+      updateCategorySelectOptions();
+      updateModalDateOptions();
+    }
+
+    function updateModalDateOptions() {
+      var cur = getCurrentWeek();
+      var modalDateSel = document.getElementById('modalDate');
+      modalDateSel.innerHTML = '';
+      cur.dates.forEach(function(d) {
+        var opt = document.createElement('option');
+        opt.value = d.id;
+        opt.textContent = d.label;
+        modalDateSel.appendChild(opt);
+      });
+    }
+
+    var currentSelectedStudents = [];
+    var currentSelectedTeachers = [];
+
+    function updateCategorySelectOptions() {
+      var select = document.getElementById('modalCategory');
+      select.innerHTML = '';
+      categories.forEach(function(c) {
+        var opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        select.appendChild(opt);
+      });
+    }
+
+    function initDropdowns() {
+      var sDrop = document.getElementById('studentDropdown');
+      sDrop.innerHTML = '<option value="">-- 點擊選擇學員加入 --</option>';
+      students.forEach(function(s) {
+        var opt = document.createElement('option');
+        opt.value = s;
+        opt.textContent = s;
+        sDrop.appendChild(opt);
+      });
+
+      var tDrop = document.getElementById('teacherDropdown');
+      tDrop.innerHTML = '<option value="">-- 點擊選擇教師加入 --</option>';
+      teachers.forEach(function(t) {
+        var opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = t;
+        tDrop.appendChild(opt);
+      });
+    }
+
+    function renderChips(containerId, list, removeCallback) {
+      var container = document.getElementById(containerId);
+      container.innerHTML = '';
+      list.forEach(function(item, idx) {
+        var chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-md text-xs font-medium';
+        chip.innerHTML = 
+          '<span>' + item + '</span>' +
+          '<button type="button" class="text-indigo-400 hover:text-indigo-900 font-bold ml-0.5">&times;</button>';
+        chip.querySelector('button').onclick = function() { removeCallback(idx); };
+        container.appendChild(chip);
+      });
+    }
+
+    function refreshStudentChips() {
+      renderChips('selectedStudentsChips', currentSelectedStudents, function(idx) {
+        currentSelectedStudents.splice(idx, 1);
+        refreshStudentChips();
+      });
+    }
+
+    function refreshTeacherChips() {
+      renderChips('selectedTeachersChips', currentSelectedTeachers, function(idx) {
+        currentSelectedTeachers.splice(idx, 1);
+        refreshTeacherChips();
+      });
+    }
+
+    var sessionModal = document.getElementById('sessionModal');
+
+    function openSessionModalFor(targetDate, targetSlot) {
+      if (isDisplayMode) return;
+      var cur = getCurrentWeek();
+      document.getElementById('editSessionId').value = '';
+      document.getElementById('modalTitle').textContent = '新增評核場次（' + cur.title + '）';
+      document.getElementById('btnDeleteSession').classList.add('hidden');
+      
+      updateModalDateOptions();
+      updateCategorySelectOptions();
+
+      var hasDate = cur.dates.some(function(d) { return d.id === targetDate; });
+      document.getElementById('modalDate').value = hasDate ? targetDate : cur.dates[0].id;
+      document.getElementById('modalTimeSlot').value = targetSlot || 'morning';
+      document.getElementById('modalCategory').value = categories[0] || 'EPA發藥';
+
+      currentSelectedStudents = [];
+      currentSelectedTeachers = [];
+      refreshStudentChips();
+      refreshTeacherChips();
+
+      sessionModal.classList.remove('hidden');
+    }
+
+    function editSession(id) {
+      if (isDisplayMode) return;
+      var cur = getCurrentWeek();
+      var session = (cur.sessions || []).find(function(s) { return s.id === id; });
+      if (!session) return;
+
+      document.getElementById('editSessionId').value = session.id;
+      document.getElementById('modalTitle').textContent = '編輯評核場次';
+      document.getElementById('btnDeleteSession').classList.remove('hidden');
+
+      updateModalDateOptions();
+      updateCategorySelectOptions();
+      document.getElementById('modalDate').value = session.date;
+      document.getElementById('modalTimeSlot').value = session.timeSlot;
+      document.getElementById('modalCategory').value = session.category;
+
+      currentSelectedStudents = (session.students || []).slice();
+      currentSelectedTeachers = (session.teachers || []).slice();
+      refreshStudentChips();
+      refreshTeacherChips();
+
+      sessionModal.classList.remove('hidden');
+    }
+
+    function deleteSessionDirect(id) {
+      if (isDisplayMode) return;
+      if (confirm('確定要刪除這筆評核排程嗎？')) {
+        var cur = getCurrentWeek();
+        cur.sessions = (cur.sessions || []).filter(function(s) { return s.id !== id; });
+        saveStorage('已刪除並更新存檔 (' + getFormattedNow() + ')');
+        refreshAllViews();
+        showToast('已刪除評核場次並存檔');
+      }
+    }
+
+    // 圖片下載
+    document.getElementById('btnExportImageMenu').addEventListener('click', async function() {
+      var tableArea = document.getElementById('scheduleTableCaptureArea');
+      tableArea.classList.add('is-exporting');
+
+      showToast('正在產生排程總表圖片...');
+
+      try {
+        await new Promise(function(resolve) { setTimeout(resolve, 150); });
+
+        var canvas = await html2canvas(tableArea, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          logging: false,
+          useCORS: true
+        });
+
+        var cur = getCurrentWeek();
+        var link = document.createElement('a');
+        link.download = (cur.title || '臨床評核排程表') + '.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('排程總表圖片已下載！');
+      } catch (err) {
+        console.error(err);
+        alert('匯出圖片時發生錯誤，請稍候再試。');
+      } finally {
+        tableArea.classList.remove('is-exporting');
+      }
+    });
+
+    // 匯出 CSV
+    document.getElementById('btnExportCSVMenu').addEventListener('click', function() {
+      var cur = getCurrentWeek();
+      var nl = String.fromCharCode(10);
+      var csvLines = ['﻿週次,日期,時段,評核項目,受評學員(PGY),評核教師'];
+      (cur.sessions || []).forEach(function(s) {
+        var dateObj = cur.dates.find(function(d) { return d.id === s.date; });
+        var dateStr = dateObj ? dateObj.label : s.date;
+        var slotStr = s.timeSlot === 'morning' ? '上午' : '下午';
+        var studStr = '"' + (s.students || []).join('、') + '"';
+        var teachStr = '"' + (s.teachers || []).join('、') + '"';
+        csvLines.push('"' + cur.title + '",' + dateStr + ',' + slotStr + ',' + s.category + ',' + studStr + ',' + teachStr);
+      });
+
+      var blob = new Blob([csvLines.join(nl)], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', (cur.title || '評核排程') + '.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('已匯出 CSV 檔案');
+    });
+
+    // 完整存檔匯出 (.json) 與讀取還原 (.json)
+    document.getElementById('btnExportBackupJSON').addEventListener('click', function() {
+      saveStorage('已儲存並匯出備份檔 (' + getFormattedNow() + ')');
+      var backupData = {
+        exportedAt: new Date().toISOString(),
+        currentWeekId: currentWeekId,
+        weeksStore: weeksStore,
+        teachers: teachers,
+        students: students,
+        evaluationLinks: evaluationLinks
+      };
+      var jsonStr = JSON.stringify(backupData, null, 2);
+      var blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      var todayStr = new Date().toISOString().slice(0, 10);
+      link.setAttribute('href', url);
+      link.setAttribute('download', '臨床藥學評核排班完整存檔_' + todayStr + '.json');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('已下載完整存檔 (.json)！');
+    });
+
+    var jsonInput = document.getElementById('jsonFileInput');
+    document.getElementById('btnImportBackupJSON').addEventListener('click', function() {
+      jsonInput.value = '';
+      jsonInput.click();
+    });
+
+    jsonInput.addEventListener('change', function(e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          var parsed = JSON.parse(evt.target.result);
+          if (Array.isArray(parsed.weeksStore) && parsed.weeksStore.length > 0) {
+            weeksStore = parsed.weeksStore;
+          }
+          if (parsed.currentWeekId) {
+            currentWeekId = parsed.currentWeekId;
+          }
+          if (Array.isArray(parsed.teachers)) teachers = parsed.teachers;
+          if (Array.isArray(parsed.students)) students = parsed.students;
+          if (parsed.evaluationLinks && typeof parsed.evaluationLinks === 'object') {
+            evaluationLinks = parsed.evaluationLinks;
+            categories = Object.keys(evaluationLinks);
+          }
+          saveStorage('已從備份檔還原並存檔 (' + getFormattedNow() + ')');
+          initDropdowns();
+          updateWeekSelectorUI();
+          syncInputsFromCurrentWeek();
+          refreshAllViews();
+          showToast('已成功讀取存檔並還原所有排程與設定！');
+        } catch (err) {
+          console.error(err);
+          alert('讀取存檔失敗，請確認選擇的是正確的 .json 備份檔。');
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    // 展示版連結
+    var shareModal = document.getElementById('shareLinkModal');
+    var shareInput = document.getElementById('shareUrlInput');
+
+    function generateDisplayUrl() {
+      var cur = getCurrentWeek();
+      var payload = {
+        currentWeek: cur,
+        teachers: teachers,
+        students: students,
+        evaluationLinks: evaluationLinks
+      };
+      var encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+      var currentUrl = window.location.origin + window.location.pathname;
+      return currentUrl + '#view=display&data=' + encoded;
+    }
+
+    document.getElementById('btnOpenShareModalMenu').addEventListener('click', function() {
+      var url = generateDisplayUrl();
+      shareInput.value = url;
+      shareModal.classList.remove('hidden');
+    });
+
+    document.getElementById('btnCloseShareModal').onclick = function() { shareModal.classList.add('hidden'); };
+    document.getElementById('btnDismissShareModal').onclick = function() { shareModal.classList.add('hidden'); };
+
+    document.getElementById('btnCopyShareUrl').addEventListener('click', function() {
+      shareInput.select();
+      navigator.clipboard.writeText(shareInput.value).then(function() {
+        showToast('展示版專用網址已複製到剪貼簿！');
+      }).catch(function() {
+        document.execCommand('copy');
+        showToast('已複製！');
+      });
+    });
+
+    document.getElementById('btnPreviewShareUrl').addEventListener('click', function() {
+      window.open(shareInput.value, '_blank');
+    });
+
+    document.getElementById('btnSwitchToAdmin').addEventListener('click', function() {
+      history.pushState("", document.title, window.location.pathname + window.location.search);
+      window.location.hash = '';
+      isDisplayMode = false;
+      checkUrlMode();
+      refreshAllViews();
+      window.location.reload();
+    });
+
+    // 評量表連結設定
+    var linksConfigModal = document.getElementById('linksConfigModal');
+    var linksListContainer = document.getElementById('evaluationLinksList');
+
+    function renderLinksConfigEditor() {
+      linksListContainer.innerHTML = '';
+      var entries = Object.entries(evaluationLinks);
+      
+      entries.forEach(function(pair) {
+        var catName = pair[0];
+        var catUrl = pair[1];
+
+        var row = document.createElement('div');
+        row.className = 'flex items-center gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200 link-item-row';
+        row.innerHTML = 
+          '<div class="w-1/3 min-w-[130px]">' +
+            '<input type="text" value="' + catName + '" placeholder="項目名稱 (例: EPA發藥)" class="link-cat-name w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white">' +
+          '</div>' +
+          '<div class="flex-1">' +
+            '<input type="url" value="' + catUrl + '" placeholder="請貼上表單或系統連結 (https://...)" class="link-cat-url w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-mono text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white">' +
+          '</div>' +
+          '<button type="button" class="btn-remove-link-row text-slate-400 hover:text-rose-600 px-2 py-1" title="刪除此項目">' +
+            '<i class="fa-regular fa-trash-can"></i>' +
+          '</button>';
+
+        row.querySelector('.btn-remove-link-row').onclick = function() {
+          if (linksListContainer.querySelectorAll('.link-item-row').length <= 1) {
+            alert('至少需保留一個評核項目！');
+            return;
+          }
+          row.remove();
+        };
+
+        linksListContainer.appendChild(row);
+      });
+    }
+
+    document.getElementById('btnOpenLinksConfigMenu').addEventListener('click', function() {
+      renderLinksConfigEditor();
+      linksConfigModal.classList.remove('hidden');
+    });
+
+    document.getElementById('btnCloseLinksConfigModal').onclick = function() { linksConfigModal.classList.add('hidden'); };
+    document.getElementById('btnCancelLinksConfig').onclick = function() { linksConfigModal.classList.add('hidden'); };
+
+    document.getElementById('btnAddNewLinkRow').addEventListener('click', function() {
+      var row = document.createElement('div');
+      row.className = 'flex items-center gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200 link-item-row';
+      row.innerHTML = 
+        '<div class="w-1/3 min-w-[130px]">' +
+          '<input type="text" placeholder="項目名稱 (例: Mini-CEX)" class="link-cat-name w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white">' +
+        '</div>' +
+        '<div class="flex-1">' +
+          '<input type="url" placeholder="請貼上表單或系統連結 (https://...)" class="link-cat-url w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-mono text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white">' +
+        '</div>' +
+        '<button type="button" class="btn-remove-link-row text-slate-400 hover:text-rose-600 px-2 py-1" title="刪除此項目">' +
+          '<i class="fa-regular fa-trash-can"></i>' +
+        '</button>';
+
+      row.querySelector('.btn-remove-link-row').onclick = function() {
+        if (linksListContainer.querySelectorAll('.link-item-row').length <= 1) {
+          alert('至少需保留一個評核項目！');
+          return;
+        }
+        row.remove();
+      };
+
+      linksListContainer.appendChild(row);
+    });
+
+    document.getElementById('btnSaveLinksConfig').addEventListener('click', function() {
+      var rows = linksListContainer.querySelectorAll('.link-item-row');
+      var newLinks = {};
+
+      rows.forEach(function(r) {
+        var name = r.querySelector('.link-cat-name').value.trim();
+        var url = r.querySelector('.link-cat-url').value.trim();
+        if (name) {
+          newLinks[name] = url;
+        }
+      });
+
+      if (Object.keys(newLinks).length === 0) {
+        alert('請至少設定一個評核項目！');
+        return;
+      }
+
+      evaluationLinks = newLinks;
+      categories = Object.keys(evaluationLinks);
+
+      saveStorage('評量表連結已儲存 (' + getFormattedNow() + ')');
+      refreshAllViews();
+      linksConfigModal.classList.add('hidden');
+      showToast('評量表連結與項目已永久存檔！');
+    });
+
+    window.addEventListener('hashchange', function() {
+      checkUrlMode();
+      refreshAllViews();
+    });
+
+    document.addEventListener('DOMContentLoaded', function() {
+      loadStorage();
+      checkUrlMode();
+      initDropdowns();
+      updateWeekSelectorUI();
+      syncInputsFromCurrentWeek();
+      refreshAllViews();
+      updateSaveStatusUI('已讀取最新存檔 (' + getFormattedNow() + ')');
+
+      // 顯式儲存按鈕（頂部與週次列）
+      function handleManualSaveAll() {
+        saveStorage('已手動儲存全部資料 (' + getFormattedNow() + ')');
+        showToast('本週排程、名單與評量表設定已全部存檔！');
+      }
+      document.getElementById('btnHeaderSaveAll').addEventListener('click', handleManualSaveAll);
+      document.getElementById('btnSaveWeekSchedule').addEventListener('click', function() {
+        saveStorage('已儲存本週排班 (' + getFormattedNow() + ')');
+        showToast('「' + getCurrentWeek().title + '」排班表已儲存！');
+      });
+
+      // 切換歷史週次
+      document.getElementById('weekSelector').addEventListener('change', function(e) {
+        currentWeekId = e.target.value;
+        saveStorage();
+        syncInputsFromCurrentWeek();
+        refreshAllViews();
+        showToast('已切換至「' + getCurrentWeek().title + '」！');
+      });
+
+      // 建立新的一週
+      document.getElementById('btnCreateNewWeek').addEventListener('click', function() {
+        createNewWeek();
+      });
+
+      // 刪除目前週次
+      document.getElementById('btnDeleteCurrentWeek').addEventListener('click', function() {
+        if (weeksStore.length <= 1) {
+          alert('至少需要保留一週的排程紀錄，無法刪除！');
+          return;
+        }
+        var cur = getCurrentWeek();
+        if (confirm('確定要刪除「' + cur.title + '」的排程紀錄嗎？')) {
+          weeksStore = weeksStore.filter(function(w) { return w.id !== currentWeekId; });
+          currentWeekId = weeksStore[0].id;
+          saveStorage('已刪除週次並更新存檔 (' + getFormattedNow() + ')');
+          syncInputsFromCurrentWeek();
+          updateWeekSelectorUI();
+          refreshAllViews();
+          showToast('已刪除該週排程紀錄！');
+        }
+      });
+
+      // 自選起始週一日期
+      document.getElementById('weekStartDatePicker').addEventListener('change', function(e) {
+        var dateVal = e.target.value;
+        if (!dateVal) return;
+        var cur = getCurrentWeek();
+        cur.startDate = dateVal;
+        cur.dates = computeWeekDaysFromMonday(dateVal);
+        cur.title = cur.dates[0].id + ' - ' + cur.dates[4].id + ' 評核排程';
+        
+        saveStorage('日期已更新並存檔 (' + getFormattedNow() + ')');
+        syncInputsFromCurrentWeek();
+        updateWeekSelectorUI();
+        refreshAllViews();
+        showToast('已更新日期為 ' + cur.title + ' 並存檔！');
+      });
+
+      // 修改週名稱標題
+      document.getElementById('weekTitleInput').addEventListener('input', function(e) {
+        var cur = getCurrentWeek();
+        cur.title = e.target.value;
+        document.getElementById('displayWeekTitle').textContent = e.target.value;
+        saveStorage();
+        updateWeekSelectorUI();
+      });
+
+      var tabCal = document.getElementById('tabCalendar');
+      var tabList = document.getElementById('tabList');
+      var tabStats = document.getElementById('tabStats');
+      var calBox = document.getElementById('calendarViewContainer');
+      var listBox = document.getElementById('listViewContainer');
+      var statsBox = document.getElementById('statsViewContainer');
+
+      function switchTab(activeBtn, showBox) {
+        [tabCal, tabList, tabStats].forEach(function(b) {
+          b.className = 'px-3 py-1.5 rounded-md hover:text-slate-900 transition';
+        });
+        activeBtn.className = 'px-3 py-1.5 rounded-md bg-white text-indigo-700 font-semibold shadow-sm transition';
+        [calBox, listBox, statsBox].forEach(function(box) { box.classList.add('hidden'); });
+        showBox.classList.remove('hidden');
+      }
+
+      tabCal.onclick = function() { switchTab(tabCal, calBox); };
+      tabList.onclick = function() { switchTab(tabList, listBox); };
+      tabStats.onclick = function() { switchTab(tabStats, statsBox); };
+
+      var sDrop = document.getElementById('studentDropdown');
+      function addStudent() {
+        var val = sDrop.value;
+        if (val && currentSelectedStudents.indexOf(val) === -1) {
+          currentSelectedStudents.push(val);
+          refreshStudentChips();
+        }
+        sDrop.value = '';
+      }
+      sDrop.addEventListener('change', addStudent);
+      document.getElementById('btnAddStudentTag').onclick = addStudent;
+
+      var tDrop = document.getElementById('teacherDropdown');
+      function addTeacher() {
+        var val = tDrop.value;
+        if (val && currentSelectedTeachers.indexOf(val) === -1) {
+          currentSelectedTeachers.push(val);
+          refreshTeacherChips();
+        }
+        tDrop.value = '';
+      }
+      tDrop.addEventListener('change', addTeacher);
+      document.getElementById('btnAddTeacherTag').onclick = addTeacher;
+
+      function openModalForCurrent() {
+        var cur = getCurrentWeek();
+        openSessionModalFor(cur.dates[0].id, 'morning');
+      }
+      document.getElementById('btnNewSession').onclick = openModalForCurrent;
+      document.getElementById('btnNewSessionMenu').onclick = openModalForCurrent;
+
+      document.getElementById('btnCloseModal').onclick = function() { sessionModal.classList.add('hidden'); };
+      document.getElementById('btnCancelModal').onclick = function() { sessionModal.classList.add('hidden'); };
+
+      document.getElementById('sessionForm').onsubmit = function(e) {
+        e.preventDefault();
+        var cur = getCurrentWeek();
+        var editId = document.getElementById('editSessionId').value;
+        var date = document.getElementById('modalDate').value;
+        var timeSlot = document.getElementById('modalTimeSlot').value;
+        var category = document.getElementById('modalCategory').value;
+
+        if (sDrop.value && currentSelectedStudents.indexOf(sDrop.value) === -1) {
+          currentSelectedStudents.push(sDrop.value);
+        }
+        if (tDrop.value && currentSelectedTeachers.indexOf(tDrop.value) === -1) {
+          currentSelectedTeachers.push(tDrop.value);
+        }
+
+        if (currentSelectedStudents.length === 0) {
+          alert('請至少選擇一位受評學員');
+          return;
+        }
+        if (currentSelectedTeachers.length === 0) {
+          alert('請至少選擇一位評核教師');
+          return;
+        }
+
+        if (!Array.isArray(cur.sessions)) cur.sessions = [];
+
+        if (editId) {
+          var idx = cur.sessions.findIndex(function(s) { return s.id === editId; });
+          if (idx !== -1) {
+            cur.sessions[idx] = { 
+              id: editId, 
+              date: date, 
+              timeSlot: timeSlot, 
+              category: category, 
+              students: currentSelectedStudents.slice(), 
+              teachers: currentSelectedTeachers.slice() 
+            };
+          }
+        } else {
+          cur.sessions.push({
+            id: 's_' + Date.now(),
+            date: date,
+            timeSlot: timeSlot,
+            category: category,
+            students: currentSelectedStudents.slice(),
+            teachers: currentSelectedTeachers.slice()
+          });
+        }
+
+        saveStorage('場次已儲存並存檔 (' + getFormattedNow() + ')');
+        sessionModal.classList.add('hidden');
+        refreshAllViews();
+        showToast(editId ? '評核場次已修改並存檔！' : '已成功新增評核場次並存檔！');
+      };
+
+      document.getElementById('btnDeleteSession').onclick = function() {
+        var editId = document.getElementById('editSessionId').value;
+        var cur = getCurrentWeek();
+        if (editId && confirm('確定要刪除這筆評核排程嗎？')) {
+          cur.sessions = (cur.sessions || []).filter(function(s) { return s.id !== editId; });
+          saveStorage('場次已刪除並更新存檔 (' + getFormattedNow() + ')');
+          sessionModal.classList.add('hidden');
+          refreshAllViews();
+          showToast('已刪除評核場次並存檔');
+        }
+      };
+
+      document.getElementById('btnSelectAllTeachers').onclick = function() {
+        teachers.forEach(function(t) { selectedTeacherFilters.add(t); });
+        renderTeacherFilterGroup();
+        renderTeacherWeeklySummary();
+      };
+
+      document.getElementById('btnClearTeachers').onclick = function() {
+        selectedTeacherFilters.clear();
+        renderTeacherFilterGroup();
+        renderTeacherWeeklySummary();
+      };
+
+      var configModal = document.getElementById('configModal');
+      document.getElementById('btnOpenConfigMenu').onclick = function() {
+        document.getElementById('configTeachersInput').value = teachers.join('、');
+        document.getElementById('configStudentsInput').value = students.join('、');
+        configModal.classList.remove('hidden');
+      };
+      document.getElementById('btnCloseConfigModal').onclick = function() { configModal.classList.add('hidden'); };
+      document.getElementById('btnCancelConfig').onclick = function() { configModal.classList.add('hidden'); };
+
+      document.getElementById('btnSaveConfig').onclick = function() {
+        var parts = document.getElementById('configTeachersInput').value.split(/[,，、\s]+/);
+        var newTeachers = parts.map(function(s) { return s.trim(); }).filter(Boolean);
+        var parts2 = document.getElementById('configStudentsInput').value.split(/[,，、\s]+/);
+        var newStudents = parts2.map(function(s) { return s.trim(); }).filter(Boolean);
+
+        if (newTeachers.length > 0) teachers = newTeachers;
+        if (newStudents.length > 0) students = newStudents;
+
+        saveStorage('名單設定已儲存 (' + getFormattedNow() + ')');
+        initDropdowns();
+        refreshAllViews();
+        configModal.classList.add('hidden');
+        showToast('教師與學員名單已永久存檔！');
+      };
+
+      var btnRefresh = document.getElementById('btnFloatingRefresh');
+      var refreshIcon = document.getElementById('floatingRefreshIcon');
+
+      btnRefresh.onclick = function() {
+        refreshIcon.classList.remove('animate-spin-custom');
+        void refreshIcon.offsetWidth;
+        refreshIcon.classList.add('animate-spin-custom');
+
+        loadStorage();
+        initDropdowns();
+        updateWeekSelectorUI();
+        syncInputsFromCurrentWeek();
+        refreshAllViews();
+        updateSaveStatusUI('資料已重整同步 (' + getFormattedNow() + ')');
+        showToast('名單與排程資料已重整完畢！');
+      };
+    });
+  </script>
+</body>
+</html>
