@@ -107,6 +107,10 @@
               <i class="fa-solid fa-key w-4 text-amber-600"></i>
               <span>後台解鎖密碼設定</span>
             </button>
+            <button type="button" id="btnOpenGasConfigMenu" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-sky-700">
+              <i class="fa-solid fa-cloud-arrow-up w-4 text-sky-600"></i>
+              <span>Google 試算表同步網址</span>
+            </button>
           </div>
         </div>
 
@@ -580,6 +584,40 @@
     </div>
   </div>
 
+  <!-- 彈出視窗 7：Google 試算表同步網址設定 Modal -->
+  <div id="gasConfigModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200">
+      <div class="bg-sky-900 text-white px-5 py-4 flex items-center justify-between">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i class="fa-solid fa-table text-sky-300"></i> Google 試算表雲端同步設定 (解決醫院內網阻擋)
+        </h3>
+        <button type="button" id="btnCloseGasConfigModal" class="text-sky-200 hover:text-white text-xl">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <p class="text-slate-600 leading-relaxed">
+          將您部署好的 <strong>Google Apps Script 網頁應用程式網址</strong>貼在下方並儲存後，系統會直接把排班與老師回饋儲存在您自己的 Google 試算表中，不受醫院防火牆阻擋，且展示版可直接使用<strong>極短固定網址</strong>自動同步！
+        </p>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Google Apps Script 部署網址 (<span class="font-mono text-sky-700">https://script.google.com/macros/s/.../exec</span>)</label>
+          <input type="url" id="configGasUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full border border-slate-300 rounded p-2.5 text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-sky-500">
+        </div>
+        <div class="bg-sky-50 border border-sky-200 rounded p-3 text-[11px] text-sky-900 space-y-1">
+          <div class="font-bold"><i class="fa-solid fa-circle-info text-sky-600"></i> 設定小提醒：</div>
+          <ul class="list-disc list-inside space-y-0.5 text-sky-800">
+            <li>部署 Apps Script 時，「誰可以存取」務必選擇<strong>「所有人」</strong>。</li>
+            <li>儲存網址後，請到「功能表 ▼ ➔ 展示版短網址」複製新的固定短網址分享給老師。</li>
+          </ul>
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+          <button type="button" id="btnCancelGasConfig" class="px-3 py-1.5 border border-slate-300 text-slate-600 rounded hover:bg-slate-100">取消</button>
+          <button type="button" id="btnSaveGasConfig" class="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded font-medium shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-floppy-disk"></i> 儲存並立即測試同步
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-lg shadow-xl opacity-0 transition-opacity pointer-events-none z-50 flex items-center gap-2">
     <i class="fa-solid fa-check text-emerald-400"></i>
     <span id="toastMsg">通知訊息</span>
@@ -610,7 +648,19 @@
     // 雲端同步識別碼 (讓展示版可以使用固定短網址，且後台更新與老師回饋即時雙向同步)
     var CLOUD_API_BASE = 'https://jsonblob.com/api/jsonBlob';
     var cloudBlobId = '';
+    var gasWebAppUrl = '';
     var feedbacks = [];
+
+    function extractGasIdFromUrl(url) {
+      if (!url) return '';
+      var m = url.match(/script\.google\.com\/macros\/s\/([^\/\?\#]+)\/exec/);
+      return m ? m[1] : '';
+    }
+
+    function buildGasUrlFromId(gasId) {
+      if (!gasId) return '';
+      return 'https://script.google.com/macros/s/' + gasId + '/exec';
+    }
 
     var teachers = ['丞凱', '著憶', '芯瑜', '立梅', '俐安', '馥瑄'];
     var students = ['逸賢', '舒婷', '聖峰', '炤宇', '皓勛', '士軒', '映萱', '品臻', '瑋曈', '宜靖', '蓁均', '妤倢', '瑜軒', '妤柔'];
@@ -711,10 +761,12 @@
         var savedLinks = localStorage.getItem('tsgh_pharmacy_eval_links');
         var savedPwd = localStorage.getItem('tsgh_pharmacy_admin_password');
         var savedCloudId = localStorage.getItem('tsgh_pharmacy_cloud_id');
+        var savedGasUrl = localStorage.getItem('tsgh_pharmacy_gas_url');
         var savedFeedbacks = localStorage.getItem('tsgh_pharmacy_feedbacks');
 
         if (savedPwd && savedPwd.trim()) adminPassword = savedPwd.trim();
         if (savedCloudId && savedCloudId.trim()) cloudBlobId = savedCloudId.trim();
+        if (savedGasUrl && savedGasUrl.trim()) gasWebAppUrl = savedGasUrl.trim();
         if (savedFeedbacks) {
           try { feedbacks = JSON.parse(savedFeedbacks); } catch(e) {}
         }
@@ -780,13 +832,16 @@
         if (cloudBlobId) {
           localStorage.setItem('tsgh_pharmacy_cloud_id', cloudBlobId);
         }
+        if (gasWebAppUrl) {
+          localStorage.setItem('tsgh_pharmacy_gas_url', gasWebAppUrl);
+        }
         updateSaveStatusUI(customFeedback);
       } catch(e) {
         console.warn("Storage write error", e);
       }
     }
 
-    // 雲端同步：將後台最新資料推送到雲端，讓展示版短網址自動更新
+    // 雲端同步：優先使用 Google 試算表 (Apps Script)，若未設定則嘗試備用雲端
     async function pushToCloud(silent) {
       var payload = {
         weeksStore: weeksStore,
@@ -799,6 +854,41 @@
         updatedAt: new Date().toISOString()
       };
 
+      // 1. 優先同步至 Google Apps Script 試算表
+      if (gasWebAppUrl) {
+        try {
+          // 先拉取最新回饋合併，避免覆蓋老師剛送出的留言
+          try {
+            var gRes = await fetch(gasWebAppUrl + '?t=' + Date.now());
+            if (gRes.ok) {
+              var remoteGas = await gRes.json();
+              if (Array.isArray(remoteGas.feedbacks)) {
+                var existingIds = new Set(feedbacks.map(function(f) { return f.id; }));
+                remoteGas.feedbacks.forEach(function(rf) {
+                  if (!existingIds.has(rf.id)) feedbacks.unshift(rf);
+                });
+                payload.feedbacks = feedbacks;
+                saveLocalOnly();
+                renderAdminFeedbackInbox();
+              }
+            }
+          } catch(mergeGasErr) {}
+
+          var postRes = await fetch(gasWebAppUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          if (postRes.ok) {
+            updateCloudSyncUI('Google試算表已同步 (' + getFormattedNow() + ')', true);
+            return true;
+          }
+        } catch (gasErr) {
+          console.warn("GAS push error:", gasErr);
+        }
+      }
+
+      // 2. 備用：jsonblob
       try {
         if (!cloudBlobId) {
           var res = await fetch(CLOUD_API_BASE, {
@@ -820,27 +910,6 @@
             }
           }
         } else {
-          // 先讀取雲端上可能剛收到的最新老師回饋，合併後再寫入，避免覆蓋老師剛送出的留言
-          try {
-            var getRes = await fetch(CLOUD_API_BASE + '/' + cloudBlobId, {
-              headers: { 'Accept': 'application/json' }
-            });
-            if (getRes.ok) {
-              var remoteData = await getRes.json();
-              if (Array.isArray(remoteData.feedbacks)) {
-                var existingIds = new Set(feedbacks.map(function(f) { return f.id; }));
-                remoteData.feedbacks.forEach(function(rf) {
-                  if (!existingIds.has(rf.id)) {
-                    feedbacks.unshift(rf);
-                  }
-                });
-                payload.feedbacks = feedbacks;
-                saveLocalOnly();
-                renderAdminFeedbackInbox();
-              }
-            }
-          } catch(mergeErr) {}
-
           var putRes = await fetch(CLOUD_API_BASE + '/' + cloudBlobId, {
             method: 'PUT',
             headers: {
@@ -857,21 +926,30 @@
       } catch (err) {
         console.warn("Cloud sync error:", err);
       }
+
       if (!silent) {
-        updateCloudSyncUI('雲端連線受限 (已存本機)', false);
+        updateCloudSyncUI(gasWebAppUrl ? '試算表連線失敗，請檢查部署權限' : '請至「設定」貼上試算表同步網址', false);
       }
       return false;
     }
 
-    // 從雲端拉取最新排班與老師回饋
+    // 從雲端 (Google 試算表或備用雲端) 拉取最新排班與老師回饋
     async function pullFromCloud(applySchedule) {
-      if (!cloudBlobId) return false;
+      var targetUrl = '';
+      if (gasWebAppUrl) {
+        targetUrl = gasWebAppUrl + '?t=' + Date.now();
+      } else if (cloudBlobId) {
+        targetUrl = CLOUD_API_BASE + '/' + cloudBlobId + '?t=' + Date.now();
+      } else {
+        return false;
+      }
+
       try {
-        var res = await fetch(CLOUD_API_BASE + '/' + cloudBlobId + '?t=' + Date.now(), {
-          headers: { 'Accept': 'application/json' }
-        });
+        var res = await fetch(targetUrl);
         if (!res.ok) return false;
         var remote = await res.json();
+        if (!remote || typeof remote !== 'object') return false;
+
         if (applySchedule) {
           if (Array.isArray(remote.weeksStore) && remote.weeksStore.length > 0) {
             weeksStore = remote.weeksStore;
@@ -891,7 +969,7 @@
           feedbacks = remote.feedbacks;
         }
         saveLocalOnly();
-        updateCloudSyncUI('已同步最新雲端資料 (' + getFormattedNow() + ')', true);
+        updateCloudSyncUI('已同步最新排班與回饋 (' + getFormattedNow() + ')', true);
         return true;
       } catch (e) {
         console.warn("pullFromCloud error:", e);
@@ -1014,7 +1092,14 @@
         document.getElementById('weekStartDatePicker').setAttribute('disabled', 'true');
         document.getElementById('weekStartDatePicker').classList.add('bg-slate-100', 'cursor-not-allowed');
 
-        // 解析短網址中的 id 參數
+        // 解析短網址中的 Google Apps Script 部署代碼 (g=...)
+        var gasMatch = hash.match(/g=([a-zA-Z0-9_-]+)/);
+        if (gasMatch && gasMatch[1]) {
+          gasWebAppUrl = buildGasUrlFromId(gasMatch[1]);
+          localStorage.setItem('tsgh_pharmacy_gas_url', gasWebAppUrl);
+        }
+
+        // 解析備用雲端 id 參數
         var idMatch = hash.match(/id=([a-zA-Z0-9_-]+)/);
         if (idMatch && idMatch[1]) {
           cloudBlobId = idMatch[1];
@@ -1622,6 +1707,7 @@
       var backupData = {
         exportedAt: new Date().toISOString(),
         cloudBlobId: cloudBlobId,
+        gasWebAppUrl: gasWebAppUrl,
         currentWeekId: currentWeekId,
         weeksStore: weeksStore,
         teachers: teachers,
@@ -1667,6 +1753,7 @@
             categories = Object.keys(evaluationLinks);
           }
           if (parsed.adminPassword) adminPassword = parsed.adminPassword;
+          if (parsed.gasWebAppUrl) gasWebAppUrl = parsed.gasWebAppUrl;
           if (Array.isArray(parsed.feedbacks)) feedbacks = parsed.feedbacks;
           saveStorage('已從備份檔還原並同步 (' + getFormattedNow() + ')');
           initDropdowns();
@@ -1687,6 +1774,12 @@
 
     async function generateShortDisplayUrl() {
       var baseUrl = window.location.origin + window.location.pathname;
+      if (gasWebAppUrl) {
+        var gasId = extractGasIdFromUrl(gasWebAppUrl);
+        if (gasId) {
+          return baseUrl + '#view=display&g=' + gasId;
+        }
+      }
       if (!cloudBlobId) {
         await pushToCloud(false);
       }
@@ -1785,6 +1878,37 @@
       saveStorage('後台解鎖密碼已更新並同步 (' + getFormattedNow() + ')');
       passwordConfigModal.classList.add('hidden');
       showToast('後台解鎖密碼已更新並自動同步至展示版！');
+    });
+
+    // Google 試算表同步網址設定視窗控制
+    var gasConfigModal = document.getElementById('gasConfigModal');
+    document.getElementById('btnOpenGasConfigMenu').addEventListener('click', function() {
+      document.getElementById('configGasUrlInput').value = gasWebAppUrl || '';
+      gasConfigModal.classList.remove('hidden');
+    });
+    document.getElementById('btnCloseGasConfigModal').onclick = function() { gasConfigModal.classList.add('hidden'); };
+    document.getElementById('btnCancelGasConfig').onclick = function() { gasConfigModal.classList.add('hidden'); };
+    document.getElementById('btnSaveGasConfig').addEventListener('click', async function() {
+      var inputUrl = document.getElementById('configGasUrlInput').value.trim();
+      if (inputUrl && !extractGasIdFromUrl(inputUrl)) {
+        alert('網址格式不正確！請貼上完整的 Google Apps Script 部署網址（結尾需為 /exec）。');
+        return;
+      }
+      gasWebAppUrl = inputUrl;
+      localStorage.setItem('tsgh_pharmacy_gas_url', gasWebAppUrl);
+      gasConfigModal.classList.add('hidden');
+      if (gasWebAppUrl) {
+        showToast('正在連線測試並同步至 Google 試算表...');
+        var ok = await pushToCloud(false);
+        if (ok) {
+          showToast('Google 試算表連線成功！現在可至「功能表」複製固定短網址。');
+        } else {
+          alert('連線未成功，請確認 Google Apps Script 部署時「誰可以存取」已選為「所有人」！');
+        }
+      } else {
+        updateCloudSyncUI('已清除試算表同步網址', false);
+        showToast('已清除 Google 試算表同步網址');
+      }
     });
 
     var linksConfigModal = document.getElementById('linksConfigModal');
@@ -1913,7 +2037,27 @@
         isRead: false
       };
 
-      if (cloudBlobId) {
+      if (gasWebAppUrl) {
+        try {
+          var gasPost = await fetch(gasWebAppUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'addFeedback', feedback: newFb })
+          });
+          if (gasPost.ok) {
+            var respJson = await gasPost.json();
+            if (Array.isArray(respJson.feedbacks)) {
+              feedbacks = respJson.feedbacks;
+            } else {
+              feedbacks.unshift(newFb);
+            }
+          } else {
+            feedbacks.unshift(newFb);
+          }
+        } catch (gasFbErr) {
+          feedbacks.unshift(newFb);
+        }
+      } else if (cloudBlobId) {
         try {
           var getRes = await fetch(CLOUD_API_BASE + '/' + cloudBlobId + '?t=' + Date.now(), {
             headers: { 'Accept': 'application/json' }
@@ -1959,7 +2103,7 @@
 
     window.addEventListener('hashchange', async function() {
       checkUrlMode();
-      if (isDisplayMode && cloudBlobId) {
+      if (isDisplayMode && (gasWebAppUrl || cloudBlobId)) {
         await pullFromCloud(true);
       }
       refreshAllViews();
@@ -1974,7 +2118,7 @@
       refreshAllViews();
 
       if (isDisplayMode) {
-        if (cloudBlobId) {
+        if (gasWebAppUrl || cloudBlobId) {
           updateCloudSyncUI('正在同步最新排班...', true);
           var ok = await pullFromCloud(true);
           if (ok) {
@@ -1988,7 +2132,7 @@
         }
       } else {
         // 後台開啟時：若已有雲端ID則拉取最新老師回饋；若無則自動建立雲端同步ID
-        if (cloudBlobId) {
+        if (gasWebAppUrl || cloudBlobId) {
           await pullFromCloud(false);
           renderAdminFeedbackInbox();
         } else {
@@ -1997,7 +2141,7 @@
 
         // 每 25 秒自動檢查一次雲端是否有老師送出新回饋
         setInterval(async function() {
-          if (!isDisplayMode && cloudBlobId) {
+          if (!isDisplayMode && (gasWebAppUrl || cloudBlobId)) {
             var prevUnread = feedbacks.filter(function(f) { return !f.isRead; }).length;
             var ok = await pullFromCloud(false);
             if (ok) {
@@ -2013,7 +2157,7 @@
 
       // 展示版手動同步最新排班按鈕
       document.getElementById('btnDisplaySyncNow').addEventListener('click', async function() {
-        if (!cloudBlobId) {
+        if (!gasWebAppUrl && !cloudBlobId) {
           showToast('目前為離線快照模式');
           return;
         }
@@ -2274,7 +2418,7 @@
         refreshIcon.classList.add('animate-spin-custom');
 
         loadStorage();
-        if (!isDisplayMode && cloudBlobId) {
+        if (!isDisplayMode && (gasWebAppUrl || cloudBlobId)) {
           await pullFromCloud(false);
         }
         initDropdowns();
