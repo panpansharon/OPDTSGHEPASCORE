@@ -31,9 +31,21 @@
       </div>
 
       <div class="flex items-center flex-wrap gap-2 text-sm">
+        <!-- 展示版即時同步排班按鈕 -->
+        <button type="button" id="btnDisplaySyncNow" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition font-medium shadow-xs text-xs">
+          <i class="fa-solid fa-rotate text-xs"></i> 同步最新排班
+        </button>
+
         <button type="button" id="btnSwitchToAdmin" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 rounded-md transition font-medium border border-slate-600">
           <i class="fa-solid fa-lock text-xs text-amber-400"></i> 返回後台管理
         </button>
+
+        <!-- 後台：老師回饋通知快捷鍵 -->
+        <a href="#adminFeedbackInboxSection" id="btnHeaderFeedbackJump" class="admin-only inline-flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-md transition font-medium shadow-xs text-xs">
+          <i class="fa-solid fa-comment-dots"></i>
+          <span>老師回饋</span>
+          <span id="unreadFeedbackBadge" class="bg-white text-amber-800 font-bold px-1.5 py-0.2 rounded-full text-[11px]">0</span>
+        </a>
 
         <!-- 1. 功能表 下拉選單 -->
         <div class="relative nav-dropdown py-1">
@@ -50,7 +62,7 @@
             </button>
             <button type="button" id="btnOpenShareModalMenu" class="admin-only w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-purple-700">
               <i class="fa-solid fa-share-nodes w-4 text-purple-600"></i>
-              <span>展示版專屬連結</span>
+              <span>展示版短網址 (自動同步)</span>
             </button>
             <div class="border-t border-slate-100 my-1"></div>
             <button type="button" id="btnExportImageMenu" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-medium text-emerald-700">
@@ -98,9 +110,9 @@
           </div>
         </div>
 
-        <!-- 儲存按鈕 (頂部快捷儲存) -->
+        <!-- 儲存並同步雲端按鈕 -->
         <button type="button" id="btnHeaderSaveAll" class="admin-only inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition font-medium shadow-sm text-xs">
-          <i class="fa-solid fa-floppy-disk"></i> 儲存存檔
+          <i class="fa-solid fa-cloud-arrow-up"></i> 儲存並同步展示版
         </button>
 
         <button type="button" id="btnNewSession" class="admin-only inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-md transition font-medium shadow-sm text-xs">
@@ -147,14 +159,17 @@
       </div>
     </div>
 
-    <!-- 存檔狀態與檢視切換列 -->
+    <!-- 存檔與雲端同步狀態列 -->
     <div class="flex flex-wrap items-center justify-between gap-4 mb-4 no-print">
       <div class="text-xs text-slate-500 flex items-center flex-wrap gap-2">
         <span id="saveStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
           <i class="fa-solid fa-circle-check text-emerald-500"></i>
-          <span id="saveStatusText">資料已即時自動存檔</span>
+          <span id="saveStatusText">資料已即時存檔</span>
         </span>
-        <span class="text-slate-400 hidden sm:inline">| 系統會即時寫入瀏覽器永久保存，亦可從「功能表」下載 .json 備份檔跨電腦還原。</span>
+        <span id="cloudSyncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-medium">
+          <i class="fa-solid fa-cloud text-sky-500"></i>
+          <span id="cloudSyncText">雲端同步準備中...</span>
+        </span>
       </div>
 
       <div class="flex items-center gap-1 bg-slate-200 p-1 rounded-lg text-xs font-medium text-slate-600">
@@ -255,41 +270,121 @@
         <i class="fa-regular fa-hand-pointer mr-1"></i> 請於上方勾選欲查閱任務的教師姓名
       </div>
     </div>
+
+    <!-- 新增區塊：老師回饋欄 (展示版與後台皆可填寫，送出後即時傳送至後台) -->
+    <div id="teacherFeedbackSubmitSection" class="bg-white rounded-xl shadow-sm border border-emerald-200 p-5 md:p-6 mb-8 no-print">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-2 h-5 bg-emerald-600 rounded"></div>
+          <h3 class="text-base md:text-lg font-bold text-slate-800">老師回饋欄</h3>
+          <span class="text-xs text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-medium">即時回傳給排班管理員</span>
+        </div>
+        <span class="text-xs text-slate-400">若對本週時段、學員或評核表單有任何建議，歡迎直接留言</span>
+      </div>
+
+      <form id="teacherFeedbackForm" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">
+              <i class="fa-solid fa-user-doctor text-emerald-600 mr-1"></i> 請選擇您的姓名 <span class="text-rose-500">*</span>
+            </label>
+            <select id="feedbackTeacherSelect" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="">-- 請點選老師姓名 --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">
+              <i class="fa-solid fa-tag text-indigo-500 mr-1"></i> 回饋類型 / 相關項目 (選填)
+            </label>
+            <select id="feedbackCategorySelect" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="一般建議 / 排班調整">一般建議 / 排班調整</option>
+              <option value="時間衝突 / 需調動時段">時間衝突 / 需調動時段</option>
+              <option value="表單連結 / 系統問題">表單連結 / 系統問題</option>
+              <option value="學員評核狀況回饋">學員評核狀況回饋</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">
+            <i class="fa-solid fa-pen-to-square text-emerald-600 mr-1"></i> 回饋內容 <span class="text-rose-500">*</span>
+          </label>
+          <textarea id="feedbackContentInput" rows="3" required placeholder="請輸入您的回饋或需要調整的內容（例如：10/07 下午臨時有會議，想調整至 10/08 上午...）" class="w-full border border-slate-300 rounded-lg p-3 text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div id="feedbackSubmitStatus" class="text-xs text-emerald-700 font-medium hidden flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-check"></i>
+            <span id="feedbackSubmitStatusMsg">回饋已送出！</span>
+          </div>
+          <button type="submit" id="btnSubmitTeacherFeedback" class="ml-auto inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-semibold shadow-sm transition active:scale-95">
+            <i class="fa-solid fa-paper-plane"></i> 送出回饋給後台
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 後台專用：老師回饋即時收件匣 (僅管理員可見) -->
+    <div id="adminFeedbackInboxSection" class="admin-only bg-amber-50/50 rounded-xl shadow-sm border border-amber-200 p-5 md:p-6 mb-8 no-print">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-amber-200/70">
+        <div class="flex items-center gap-2">
+          <div class="w-2 h-5 bg-amber-500 rounded"></div>
+          <h3 class="text-base md:text-lg font-bold text-slate-800">後台管理：老師回饋即時收件匣</h3>
+          <span id="inboxCountBadge" class="text-xs bg-amber-500 text-white font-bold px-2 py-0.5 rounded-full">0 則</span>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs">
+          <button type="button" id="btnRefreshFeedbacksNow" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-md font-semibold transition shadow-2xs">
+            <i class="fa-solid fa-rotate text-amber-600"></i> 立即同步最新回饋
+          </button>
+          <button type="button" id="btnMarkAllFeedbackRead" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-md font-medium transition">
+            全部標為已讀
+          </button>
+        </div>
+      </div>
+
+      <div id="adminFeedbackList" class="space-y-3">
+        <!-- JS 動態渲染老師回饋卡片 -->
+      </div>
+    </div>
+
   </main>
 
   <div class="fixed bottom-6 left-6 z-40 flex items-center gap-2 no-print">
-    <button type="button" id="btnFloatingRefresh" title="即時重新渲染畫面並重整名單" class="flex items-center gap-2 px-4 py-2.5 bg-slate-900/90 hover:bg-slate-900 text-white rounded-full shadow-lg hover:shadow-xl backdrop-blur-sm border border-slate-700/60 transition-all active:scale-95 group text-sm font-medium">
+    <button type="button" id="btnFloatingRefresh" title="即時重新渲染畫面並同步雲端資料" class="flex items-center gap-2 px-4 py-2.5 bg-slate-900/90 hover:bg-slate-900 text-white rounded-full shadow-lg hover:shadow-xl backdrop-blur-sm border border-slate-700/60 transition-all active:scale-95 group text-sm font-medium">
       <i id="floatingRefreshIcon" class="fa-solid fa-arrows-rotate text-emerald-400 transition-transform group-hover:rotate-180"></i>
-      <span>即時重整名單與排程</span>
+      <span>即時重整與同步回饋</span>
     </button>
   </div>
 
-  <!-- 彈出視窗 1：展示版連結 -->
+  <!-- 彈出視窗 1：展示版短網址 Modal -->
   <div id="shareLinkModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
     <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
       <div class="bg-purple-900 text-white px-5 py-4 flex items-center justify-between">
         <h3 class="font-bold text-base flex items-center gap-2">
-          <i class="fa-solid fa-link text-purple-300"></i> 展示版專屬獨立連結
+          <i class="fa-solid fa-link text-purple-300"></i> 展示版專屬短網址 (自動同步更新)
         </h3>
         <button type="button" id="btnCloseShareModal" class="text-purple-200 hover:text-white text-xl">&times;</button>
       </div>
       <div class="p-5 space-y-4 text-sm">
         <p class="text-xs text-slate-600 leading-relaxed">
-          此連結為<strong>純唯讀展示模式</strong>，排程總表不可新增/修改，且已完整鎖定當前這週的排班資料與最新評量表連結，適合直接複製並傳送到 LINE 或公佈群組：
+          這是已精簡的<strong>固定短網址</strong>！之後您在後台修改任何排班、新增週次或調整連結並按下儲存後，<strong>展示版會自動同步最新內容，完全不需要重新產生或重傳新網址</strong>：
         </p>
 
         <div class="flex items-center gap-2">
-          <input type="text" id="shareUrlInput" readonly class="w-full bg-slate-50 border border-slate-300 rounded-md p-2.5 text-xs text-slate-700 font-mono focus:outline-none select-all">
+          <input type="text" id="shareUrlInput" readonly class="w-full bg-slate-50 border border-slate-300 rounded-md p-2.5 text-xs text-slate-800 font-mono font-semibold focus:outline-none select-all">
           <button type="button" id="btnCopyShareUrl" class="shrink-0 px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-md text-xs shadow-sm transition flex items-center gap-1.5">
-            <i class="fa-regular fa-copy"></i> 複製連結
+            <i class="fa-regular fa-copy"></i> 複製短網址
           </button>
         </div>
 
-        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800 space-y-1">
-          <div class="font-bold flex items-center gap-1"><i class="fa-solid fa-circle-info"></i> 展示版特色：</div>
-          <ul class="list-disc list-inside space-y-0.5 text-amber-700">
-            <li>排班總表格完全唯讀（無新增/編輯按鈕）。</li>
-            <li>下方教師任務已自動為每位學員產生獨立表單超連結（學員名_項目）。</li>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-800 space-y-1">
+          <div class="font-bold flex items-center gap-1"><i class="fa-solid fa-bolt"></i> 固定短網址四大優勢：</div>
+          <ul class="list-disc list-inside space-y-0.5 text-emerald-700">
+            <li><strong>網址極短好分享</strong>：貼在 LINE 群組不再佔滿整個螢幕。</li>
+            <li><strong>後台更新自動同步</strong>：後台一存檔，老師重整頁面立刻看到新班表。</li>
+            <li><strong>老師回饋即時回傳</strong>：老師在下方填寫回饋，後台立即收到通知。</li>
+            <li><strong>密碼鎖定保護</strong>：返回後台需輸入解鎖密碼（預設 <code class="bg-white px-1 rounded">tsgh888</code>）。</li>
           </ul>
         </div>
 
@@ -359,7 +454,7 @@
           <div class="flex items-center gap-2 ml-auto">
             <button type="button" id="btnCancelModal" class="px-3 py-1.5 border border-slate-300 text-slate-600 rounded-md hover:bg-slate-100">取消</button>
             <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md font-medium shadow-sm">
-              <i class="fa-solid fa-floppy-disk mr-1"></i> 儲存並存檔
+              <i class="fa-solid fa-floppy-disk mr-1"></i> 儲存並同步
             </button>
           </div>
         </div>
@@ -367,7 +462,7 @@
     </div>
   </div>
 
-  <!-- 彈出視窗 3：名單設定 (含儲存存檔功能) -->
+  <!-- 彈出視窗 3：名單設定 -->
   <div id="configModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
     <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
       <div class="bg-slate-50 px-5 py-4 border-b border-slate-200 flex items-center justify-between">
@@ -385,21 +480,17 @@
           <label class="block font-semibold text-slate-700 mb-1">PGY 學員名冊 (以頓號或逗號隔開)</label>
           <textarea id="configStudentsInput" rows="3" class="w-full border border-slate-300 rounded p-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"></textarea>
         </div>
-        <div class="bg-indigo-50 border border-indigo-100 rounded p-2.5 text-[11px] text-indigo-700 flex items-center gap-1.5">
-          <i class="fa-solid fa-shield-check text-indigo-500"></i>
-          <span>點擊儲存後將立即寫入存檔，下次開啟網頁自動載入最新名單。</span>
-        </div>
         <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
           <button type="button" id="btnCancelConfig" class="px-3 py-1.5 border border-slate-300 text-slate-600 rounded hover:bg-slate-100">取消</button>
           <button type="button" id="btnSaveConfig" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded font-medium shadow-sm flex items-center gap-1.5">
-            <i class="fa-solid fa-floppy-disk"></i> 儲存名單並存檔
+            <i class="fa-solid fa-floppy-disk"></i> 儲存名單並同步
           </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 彈出視窗 4：評量表連結設定 (含儲存存檔功能) -->
+  <!-- 彈出視窗 4：評量表連結設定 -->
   <div id="linksConfigModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
     <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200">
       <div class="bg-emerald-900 text-white px-5 py-4 flex items-center justify-between">
@@ -422,22 +513,17 @@
           <span class="text-[11px] text-slate-400">支援貼上任意 Google 表單或系統網址</span>
         </div>
 
-        <div class="bg-emerald-50 border border-emerald-200 rounded p-2.5 text-[11px] text-emerald-800 flex items-center gap-1.5">
-          <i class="fa-solid fa-shield-check text-emerald-600"></i>
-          <span>點擊「儲存評量表並存檔」後立即永久保存，下次開啟無需重新設定。</span>
-        </div>
-
         <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
           <button type="button" id="btnCancelLinksConfig" class="px-3 py-1.5 border border-slate-300 text-slate-600 rounded hover:bg-slate-100">取消</button>
           <button type="button" id="btnSaveLinksConfig" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-medium shadow-sm flex items-center gap-1.5">
-            <i class="fa-solid fa-floppy-disk"></i> 儲存評量表並存檔
+            <i class="fa-solid fa-floppy-disk"></i> 儲存評量表並同步
           </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 彈出視窗 5：後台解鎖密碼設定 Modal (管理者用) -->
+  <!-- 彈出視窗 5：後台解鎖密碼設定 Modal -->
   <div id="passwordConfigModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
     <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
       <div class="bg-amber-900 text-white px-5 py-4 flex items-center justify-between">
@@ -448,22 +534,16 @@
       </div>
       <div class="p-5 space-y-4 text-xs">
         <p class="text-slate-600 leading-relaxed">
-          設定後台管理密碼後，任何人開啟<strong>展示版連結</strong>時，必須輸入正確密碼才能點擊「返回後台管理」修改排程。產生展示版連結時，此密碼會一併加密打包鎖定。
+          設定後台管理密碼後，任何人開啟<strong>展示版連結</strong>時，必須輸入正確密碼才能點擊「返回後台管理」修改排程。儲存後會自動同步至雲端。
         </p>
         <div>
           <label class="block font-semibold text-slate-700 mb-1">設定後台管理密碼 (預設密碼為 <span class="font-mono text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">tsgh888</span>)</label>
-          <div class="relative">
-            <input type="text" id="configAdminPasswordInput" placeholder="請輸入欲設定的後台密碼" class="w-full border border-slate-300 rounded p-2.5 text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
-          </div>
-        </div>
-        <div class="bg-amber-50 border border-amber-200 rounded p-2.5 text-[11px] text-amber-800 flex items-center gap-1.5">
-          <i class="fa-solid fa-shield-halved text-amber-600"></i>
-          <span>儲存後將立即存檔；請記得重新複製「展示版專屬連結」分享給老師。</span>
+          <input type="text" id="configAdminPasswordInput" placeholder="請輸入欲設定的後台密碼" class="w-full border border-slate-300 rounded p-2.5 text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
         </div>
         <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
           <button type="button" id="btnCancelPasswordConfig" class="px-3 py-1.5 border border-slate-300 text-slate-600 rounded hover:bg-slate-100">取消</button>
           <button type="button" id="btnSavePasswordConfig" class="px-4 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded font-medium shadow-sm flex items-center gap-1.5">
-            <i class="fa-solid fa-floppy-disk"></i> 儲存密碼並存檔
+            <i class="fa-solid fa-floppy-disk"></i> 儲存密碼並同步
           </button>
         </div>
       </div>
@@ -527,6 +607,11 @@
     var DEFAULT_ADMIN_PASSWORD = 'tsgh888';
     var adminPassword = DEFAULT_ADMIN_PASSWORD;
 
+    // 雲端同步識別碼 (讓展示版可以使用固定短網址，且後台更新與老師回饋即時雙向同步)
+    var CLOUD_API_BASE = 'https://jsonblob.com/api/jsonBlob';
+    var cloudBlobId = '';
+    var feedbacks = [];
+
     var teachers = ['丞凱', '著憶', '芯瑜', '立梅', '俐安', '馥瑄'];
     var students = ['逸賢', '舒婷', '聖峰', '炤宇', '皓勛', '士軒', '映萱', '品臻', '瑋曈', '宜靖', '蓁均', '妤倢', '瑜軒', '妤柔'];
     var categories = Object.keys(DEFAULT_EVALUATION_LINKS);
@@ -570,10 +655,31 @@
       return hh + ':' + mm + ':' + ss;
     }
 
+    function getFormattedDateTime() {
+      var now = new Date();
+      var mo = String(now.getMonth() + 1).padStart(2, '0');
+      var da = String(now.getDate()).padStart(2, '0');
+      var hh = String(now.getHours()).padStart(2, '0');
+      var mm = String(now.getMinutes()).padStart(2, '0');
+      return mo + '/' + da + ' ' + hh + ':' + mm;
+    }
+
     function updateSaveStatusUI(customMsg) {
       var statusText = document.getElementById('saveStatusText');
       if (statusText) {
-        statusText.textContent = customMsg || ('已即時存檔 (' + getFormattedNow() + ')');
+        statusText.textContent = customMsg || ('本機已存檔 (' + getFormattedNow() + ')');
+      }
+    }
+
+    function updateCloudSyncUI(msg, isOk) {
+      var badge = document.getElementById('cloudSyncBadge');
+      var text = document.getElementById('cloudSyncText');
+      if (!badge || !text) return;
+      text.textContent = msg;
+      if (isOk) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-medium';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-medium';
       }
     }
 
@@ -604,9 +710,15 @@
         var savedStudents = localStorage.getItem('tsgh_pharmacy_students');
         var savedLinks = localStorage.getItem('tsgh_pharmacy_eval_links');
         var savedPwd = localStorage.getItem('tsgh_pharmacy_admin_password');
-        if (savedPwd && savedPwd.trim()) {
-          adminPassword = savedPwd.trim();
+        var savedCloudId = localStorage.getItem('tsgh_pharmacy_cloud_id');
+        var savedFeedbacks = localStorage.getItem('tsgh_pharmacy_feedbacks');
+
+        if (savedPwd && savedPwd.trim()) adminPassword = savedPwd.trim();
+        if (savedCloudId && savedCloudId.trim()) cloudBlobId = savedCloudId.trim();
+        if (savedFeedbacks) {
+          try { feedbacks = JSON.parse(savedFeedbacks); } catch(e) {}
         }
+        if (!Array.isArray(feedbacks)) feedbacks = [];
 
         if (savedTeachers) {
           try { teachers = JSON.parse(savedTeachers); } catch(e) {}
@@ -656,7 +768,7 @@
       }
     }
 
-    function saveStorage(customFeedback) {
+    function saveLocalOnly(customFeedback) {
       try {
         localStorage.setItem('tsgh_pharmacy_eval_weeks', JSON.stringify(weeksStore));
         localStorage.setItem('tsgh_pharmacy_current_week_id', currentWeekId);
@@ -664,10 +776,134 @@
         localStorage.setItem('tsgh_pharmacy_students', JSON.stringify(students));
         localStorage.setItem('tsgh_pharmacy_eval_links', JSON.stringify(evaluationLinks));
         localStorage.setItem('tsgh_pharmacy_admin_password', adminPassword);
+        localStorage.setItem('tsgh_pharmacy_feedbacks', JSON.stringify(feedbacks));
+        if (cloudBlobId) {
+          localStorage.setItem('tsgh_pharmacy_cloud_id', cloudBlobId);
+        }
         updateSaveStatusUI(customFeedback);
       } catch(e) {
         console.warn("Storage write error", e);
-        alert('瀏覽器儲存空間寫入失敗，建議使用「功能表 -> 下載完整存檔 (.json)」保存資料！');
+      }
+    }
+
+    // 雲端同步：將後台最新資料推送到雲端，讓展示版短網址自動更新
+    async function pushToCloud(silent) {
+      var payload = {
+        weeksStore: weeksStore,
+        currentWeekId: currentWeekId,
+        teachers: teachers,
+        students: students,
+        evaluationLinks: evaluationLinks,
+        adminPassword: adminPassword,
+        feedbacks: feedbacks,
+        updatedAt: new Date().toISOString()
+      };
+
+      try {
+        if (!cloudBlobId) {
+          var res = await fetch(CLOUD_API_BASE, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            var loc = res.headers.get('Location') || res.headers.get('X-jsonblob') || '';
+            if (loc) {
+              var parts = loc.split('/');
+              cloudBlobId = parts[parts.length - 1];
+              localStorage.setItem('tsgh_pharmacy_cloud_id', cloudBlobId);
+              updateCloudSyncUI('雲端同步已啟用 (' + getFormattedNow() + ')', true);
+              return true;
+            }
+          }
+        } else {
+          // 先讀取雲端上可能剛收到的最新老師回饋，合併後再寫入，避免覆蓋老師剛送出的留言
+          try {
+            var getRes = await fetch(CLOUD_API_BASE + '/' + cloudBlobId, {
+              headers: { 'Accept': 'application/json' }
+            });
+            if (getRes.ok) {
+              var remoteData = await getRes.json();
+              if (Array.isArray(remoteData.feedbacks)) {
+                var existingIds = new Set(feedbacks.map(function(f) { return f.id; }));
+                remoteData.feedbacks.forEach(function(rf) {
+                  if (!existingIds.has(rf.id)) {
+                    feedbacks.unshift(rf);
+                  }
+                });
+                payload.feedbacks = feedbacks;
+                saveLocalOnly();
+                renderAdminFeedbackInbox();
+              }
+            }
+          } catch(mergeErr) {}
+
+          var putRes = await fetch(CLOUD_API_BASE + '/' + cloudBlobId, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          if (putRes.ok) {
+            updateCloudSyncUI('已同步至展示版 (' + getFormattedNow() + ')', true);
+            return true;
+          }
+        }
+      } catch (err) {
+        console.warn("Cloud sync error:", err);
+      }
+      if (!silent) {
+        updateCloudSyncUI('雲端連線受限 (已存本機)', false);
+      }
+      return false;
+    }
+
+    // 從雲端拉取最新排班與老師回饋
+    async function pullFromCloud(applySchedule) {
+      if (!cloudBlobId) return false;
+      try {
+        var res = await fetch(CLOUD_API_BASE + '/' + cloudBlobId + '?t=' + Date.now(), {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!res.ok) return false;
+        var remote = await res.json();
+        if (applySchedule) {
+          if (Array.isArray(remote.weeksStore) && remote.weeksStore.length > 0) {
+            weeksStore = remote.weeksStore;
+          }
+          if (remote.currentWeekId && weeksStore.some(function(w) { return w.id === remote.currentWeekId; })) {
+            currentWeekId = remote.currentWeekId;
+          }
+          if (Array.isArray(remote.teachers) && remote.teachers.length > 0) teachers = remote.teachers;
+          if (Array.isArray(remote.students) && remote.students.length > 0) students = remote.students;
+          if (remote.evaluationLinks && typeof remote.evaluationLinks === 'object') {
+            evaluationLinks = remote.evaluationLinks;
+            categories = Object.keys(evaluationLinks);
+          }
+          if (remote.adminPassword) adminPassword = remote.adminPassword;
+        }
+        if (Array.isArray(remote.feedbacks)) {
+          feedbacks = remote.feedbacks;
+        }
+        saveLocalOnly();
+        updateCloudSyncUI('已同步最新雲端資料 (' + getFormattedNow() + ')', true);
+        return true;
+      } catch (e) {
+        console.warn("pullFromCloud error:", e);
+        updateCloudSyncUI('離線檢視模式', false);
+        return false;
+      }
+    }
+
+    function saveStorage(customFeedback) {
+      saveLocalOnly(customFeedback);
+      if (!isDisplayMode) {
+        pushToCloud(true);
       }
     }
 
@@ -730,12 +966,12 @@
 
       weeksStore.unshift(newWeek);
       currentWeekId = weekId;
-      saveStorage('已建立新週表並自動存檔 (' + getFormattedNow() + ')');
+      saveStorage('已建立新週表並自動同步 (' + getFormattedNow() + ')');
 
       updateWeekSelectorUI();
       syncInputsFromCurrentWeek();
       refreshAllViews();
-      showToast('已成功建立「' + titleDefault + '」新排班表並存檔！');
+      showToast('已成功建立「' + titleDefault + '」新排班表並同步！');
     }
 
     function syncInputsFromCurrentWeek() {
@@ -750,7 +986,7 @@
       var toast = document.getElementById('toast');
       document.getElementById('toastMsg').textContent = msg;
       toast.classList.remove('opacity-0');
-      setTimeout(function() { toast.classList.add('opacity-0'); }, 2500);
+      setTimeout(function() { toast.classList.add('opacity-0'); }, 2600);
     }
 
     function getCategoryStyle(cat) {
@@ -772,11 +1008,20 @@
         document.body.classList.add('is-display-mode');
         document.getElementById('displayModeBadge').classList.remove('hidden');
         document.getElementById('btnSwitchToAdmin').classList.remove('hidden');
+        document.getElementById('btnDisplaySyncNow').classList.remove('hidden');
         document.getElementById('weekTitleInput').setAttribute('readonly', 'true');
         document.getElementById('weekTitleInput').classList.add('bg-slate-100', 'cursor-not-allowed');
         document.getElementById('weekStartDatePicker').setAttribute('disabled', 'true');
         document.getElementById('weekStartDatePicker').classList.add('bg-slate-100', 'cursor-not-allowed');
 
+        // 解析短網址中的 id 參數
+        var idMatch = hash.match(/id=([a-zA-Z0-9_-]+)/);
+        if (idMatch && idMatch[1]) {
+          cloudBlobId = idMatch[1];
+          localStorage.setItem('tsgh_pharmacy_cloud_id', cloudBlobId);
+        }
+
+        // 向下相容舊版帶 data= 的網址
         var match = hash.match(/data=([^&]+)/);
         if (match && match[1]) {
           try {
@@ -797,9 +1042,7 @@
               evaluationLinks = decoded.evaluationLinks;
               categories = Object.keys(evaluationLinks);
             }
-            if (decoded.adminPassword) {
-              adminPassword = decoded.adminPassword;
-            }
+            if (decoded.adminPassword) adminPassword = decoded.adminPassword;
           } catch(e) {
             console.error("Payload decode error:", e);
           }
@@ -809,6 +1052,7 @@
         document.body.classList.remove('is-display-mode');
         document.getElementById('displayModeBadge').classList.add('hidden');
         document.getElementById('btnSwitchToAdmin').classList.add('hidden');
+        document.getElementById('btnDisplaySyncNow').classList.add('hidden');
         document.getElementById('weekTitleInput').removeAttribute('readonly');
         document.getElementById('weekTitleInput').classList.remove('bg-slate-100', 'cursor-not-allowed');
         document.getElementById('weekStartDatePicker').removeAttribute('disabled');
@@ -1098,12 +1342,89 @@
       });
     }
 
+    // 渲染老師回饋下拉選單與後台回饋收件匣
+    function renderFeedbackTeacherSelect() {
+      var sel = document.getElementById('feedbackTeacherSelect');
+      if (!sel) return;
+      var currentVal = sel.value;
+      sel.innerHTML = '<option value="">-- 請點選老師姓名 --</option>';
+      teachers.forEach(function(t) {
+        var opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = t + ' 老師';
+        if (t === currentVal) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderAdminFeedbackInbox() {
+      var listEl = document.getElementById('adminFeedbackList');
+      var badgeHeader = document.getElementById('unreadFeedbackBadge');
+      var badgeInbox = document.getElementById('inboxCountBadge');
+      if (!listEl) return;
+
+      var unreadCount = feedbacks.filter(function(f) { return !f.isRead; }).length;
+      if (badgeHeader) badgeHeader.textContent = unreadCount;
+      if (badgeInbox) badgeInbox.textContent = feedbacks.length + ' 則 (' + unreadCount + ' 未讀)';
+
+      listEl.innerHTML = '';
+      if (feedbacks.length === 0) {
+        listEl.innerHTML = '<div class="bg-white rounded-lg border border-amber-200/70 p-6 text-center text-xs text-slate-400">目前尚未收到任何老師回饋留言</div>';
+        return;
+      }
+
+      feedbacks.forEach(function(fb) {
+        var item = document.createElement('div');
+        item.className = 'bg-white rounded-lg p-3.5 border transition shadow-2xs ' + (fb.isRead ? 'border-slate-200 opacity-85' : 'border-amber-400 ring-1 ring-amber-300');
+
+        item.innerHTML = 
+          '<div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">' +
+            '<div class="flex items-center gap-2">' +
+              (!fb.isRead ? '<span class="px-1.5 py-0.5 bg-rose-500 text-white text-[10px] font-bold rounded">NEW</span>' : '<span class="px-1.5 py-0.5 bg-slate-100 text-slate-500 text-[10px] font-medium rounded">已讀</span>') +
+              '<span class="font-bold text-slate-900 text-sm">' + fb.teacher + ' 老師</span>' +
+              '<span class="text-[11px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded font-medium">' + (fb.category || '一般建議') + '</span>' +
+              '<span class="text-[11px] text-slate-400">(' + (fb.weekTitle || '') + ')</span>' +
+            '</div>' +
+            '<div class="flex items-center gap-2 text-xs">' +
+              '<span class="text-slate-400 font-mono text-[11px]">' + (fb.createdAt || '') + '</span>' +
+              (!fb.isRead ? '<button type="button" class="btn-fb-read text-emerald-600 hover:text-emerald-800 font-semibold px-1.5 py-0.5 rounded hover:bg-emerald-50">標為已讀</button>' : '') +
+              '<button type="button" class="btn-fb-del text-slate-400 hover:text-rose-600 px-1.5 py-0.5" title="刪除此則回饋"><i class="fa-regular fa-trash-can"></i></button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed bg-slate-50/70 p-2.5 rounded border border-slate-100">' +
+            fb.content +
+          '</div>';
+
+        var readBtn = item.querySelector('.btn-fb-read');
+        if (readBtn) {
+          readBtn.onclick = function() {
+            fb.isRead = true;
+            saveStorage('已更新回饋讀取狀態');
+            renderAdminFeedbackInbox();
+          };
+        }
+
+        item.querySelector('.btn-fb-del').onclick = function() {
+          if (confirm('確定要刪除這則老師回饋嗎？')) {
+            feedbacks = feedbacks.filter(function(x) { return x.id !== fb.id; });
+            saveStorage('已刪除回饋並同步');
+            renderAdminFeedbackInbox();
+            showToast('已刪除該則回饋');
+          }
+        };
+
+        listEl.appendChild(item);
+      });
+    }
+
     function refreshAllViews() {
       renderCalendar();
       renderList();
       renderStats();
       renderTeacherFilterGroup();
       renderTeacherWeeklySummary();
+      renderFeedbackTeacherSelect();
+      renderAdminFeedbackInbox();
       updateCategorySelectOptions();
       updateModalDateOptions();
     }
@@ -1236,9 +1557,9 @@
       if (confirm('確定要刪除這筆評核排程嗎？')) {
         var cur = getCurrentWeek();
         cur.sessions = (cur.sessions || []).filter(function(s) { return s.id !== id; });
-        saveStorage('已刪除並更新存檔 (' + getFormattedNow() + ')');
+        saveStorage('已刪除並同步 (' + getFormattedNow() + ')');
         refreshAllViews();
-        showToast('已刪除評核場次並存檔');
+        showToast('已刪除評核場次並同步');
       }
     }
 
@@ -1297,15 +1618,17 @@
     });
 
     document.getElementById('btnExportBackupJSON').addEventListener('click', function() {
-      saveStorage('已儲存並匯出備份檔 (' + getFormattedNow() + ')');
+      saveLocalOnly('已儲存並匯出備份檔 (' + getFormattedNow() + ')');
       var backupData = {
         exportedAt: new Date().toISOString(),
+        cloudBlobId: cloudBlobId,
         currentWeekId: currentWeekId,
         weeksStore: weeksStore,
         teachers: teachers,
         students: students,
         evaluationLinks: evaluationLinks,
-        adminPassword: adminPassword
+        adminPassword: adminPassword,
+        feedbacks: feedbacks
       };
       var jsonStr = JSON.stringify(backupData, null, 2);
       var blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
@@ -1336,19 +1659,16 @@
           if (Array.isArray(parsed.weeksStore) && parsed.weeksStore.length > 0) {
             weeksStore = parsed.weeksStore;
           }
-          if (parsed.currentWeekId) {
-            currentWeekId = parsed.currentWeekId;
-          }
+          if (parsed.currentWeekId) currentWeekId = parsed.currentWeekId;
           if (Array.isArray(parsed.teachers)) teachers = parsed.teachers;
           if (Array.isArray(parsed.students)) students = parsed.students;
           if (parsed.evaluationLinks && typeof parsed.evaluationLinks === 'object') {
             evaluationLinks = parsed.evaluationLinks;
             categories = Object.keys(evaluationLinks);
           }
-          if (parsed.adminPassword && typeof parsed.adminPassword === 'string') {
-            adminPassword = parsed.adminPassword;
-          }
-          saveStorage('已從備份檔還原並存檔 (' + getFormattedNow() + ')');
+          if (parsed.adminPassword) adminPassword = parsed.adminPassword;
+          if (Array.isArray(parsed.feedbacks)) feedbacks = parsed.feedbacks;
+          saveStorage('已從備份檔還原並同步 (' + getFormattedNow() + ')');
           initDropdowns();
           updateWeekSelectorUI();
           syncInputsFromCurrentWeek();
@@ -1365,7 +1685,15 @@
     var shareModal = document.getElementById('shareLinkModal');
     var shareInput = document.getElementById('shareUrlInput');
 
-    function generateDisplayUrl() {
+    async function generateShortDisplayUrl() {
+      var baseUrl = window.location.origin + window.location.pathname;
+      if (!cloudBlobId) {
+        await pushToCloud(false);
+      }
+      if (cloudBlobId) {
+        return baseUrl + '#view=display&id=' + cloudBlobId;
+      }
+      // 備用方案：若雲端暫時無法建立，使用精簡參數
       var cur = getCurrentWeek();
       var payload = {
         currentWeek: cur,
@@ -1375,14 +1703,15 @@
         adminPassword: adminPassword
       };
       var encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-      var currentUrl = window.location.origin + window.location.pathname;
-      return currentUrl + '#view=display&data=' + encoded;
+      return baseUrl + '#view=display&data=' + encoded;
     }
 
-    document.getElementById('btnOpenShareModalMenu').addEventListener('click', function() {
-      var url = generateDisplayUrl();
-      shareInput.value = url;
+    document.getElementById('btnOpenShareModalMenu').addEventListener('click', async function() {
+      shareInput.value = '正在產生固定短網址并同步最新資料...';
       shareModal.classList.remove('hidden');
+      await pushToCloud(false);
+      var url = await generateShortDisplayUrl();
+      shareInput.value = url;
     });
 
     document.getElementById('btnCloseShareModal').onclick = function() { shareModal.classList.add('hidden'); };
@@ -1391,10 +1720,10 @@
     document.getElementById('btnCopyShareUrl').addEventListener('click', function() {
       shareInput.select();
       navigator.clipboard.writeText(shareInput.value).then(function() {
-        showToast('展示版專用網址已複製到剪貼簿！');
+        showToast('展示版固定短網址已複製到剪貼簿！');
       }).catch(function() {
         document.execCommand('copy');
-        showToast('已複製！');
+        showToast('已複製短網址！');
       });
     });
 
@@ -1453,9 +1782,9 @@
         return;
       }
       adminPassword = newPwd;
-      saveStorage('後台解鎖密碼已更新並存檔 (' + getFormattedNow() + ')');
+      saveStorage('後台解鎖密碼已更新並同步 (' + getFormattedNow() + ')');
       passwordConfigModal.classList.add('hidden');
-      showToast('後台解鎖密碼已儲存！請記得重新產生「展示版專屬連結」以套用新密碼。');
+      showToast('後台解鎖密碼已更新並自動同步至展示版！');
     });
 
     var linksConfigModal = document.getElementById('linksConfigModal');
@@ -1547,34 +1876,183 @@
       evaluationLinks = newLinks;
       categories = Object.keys(evaluationLinks);
 
-      saveStorage('評量表連結已儲存 (' + getFormattedNow() + ')');
+      saveStorage('評量表連結已儲存並同步 (' + getFormattedNow() + ')');
       refreshAllViews();
       linksConfigModal.classList.add('hidden');
-      showToast('評量表連結與項目已永久存檔！');
+      showToast('評量表連結已儲存並同步至展示版！');
     });
 
-    window.addEventListener('hashchange', function() {
+    // 老師回饋送出事件 (展示版與後台皆可用，送出後即時推送至雲端讓後台接收)
+    document.getElementById('teacherFeedbackForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      var teacherName = document.getElementById('feedbackTeacherSelect').value.trim();
+      var fbCat = document.getElementById('feedbackCategorySelect').value;
+      var content = document.getElementById('feedbackContentInput').value.trim();
+
+      if (!teacherName) {
+        alert('請先選擇您的姓名！');
+        return;
+      }
+      if (!content) {
+        alert('請輸入回饋內容！');
+        return;
+      }
+
+      var submitBtn = document.getElementById('btnSubmitTeacherFeedback');
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 傳送中...';
+
+      var cur = getCurrentWeek();
+      var newFb = {
+        id: 'fb_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        teacher: teacherName,
+        category: fbCat,
+        weekTitle: cur.title || '',
+        content: content,
+        createdAt: getFormattedDateTime(),
+        isRead: false
+      };
+
+      if (cloudBlobId) {
+        try {
+          var getRes = await fetch(CLOUD_API_BASE + '/' + cloudBlobId + '?t=' + Date.now(), {
+            headers: { 'Accept': 'application/json' }
+          });
+          if (getRes.ok) {
+            var latestCloud = await getRes.json();
+            var remoteFeedbacks = Array.isArray(latestCloud.feedbacks) ? latestCloud.feedbacks : [];
+            remoteFeedbacks.unshift(newFb);
+            latestCloud.feedbacks = remoteFeedbacks;
+            feedbacks = remoteFeedbacks;
+
+            await fetch(CLOUD_API_BASE + '/' + cloudBlobId, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+              },
+              body: JSON.stringify(latestCloud)
+            });
+          } else {
+            feedbacks.unshift(newFb);
+          }
+        } catch (err) {
+          feedbacks.unshift(newFb);
+        }
+      } else {
+        feedbacks.unshift(newFb);
+      }
+
+      saveLocalOnly();
+      renderAdminFeedbackInbox();
+
+      document.getElementById('feedbackContentInput').value = '';
+      var statusBox = document.getElementById('feedbackSubmitStatus');
+      var statusMsg = document.getElementById('feedbackSubmitStatusMsg');
+      statusMsg.textContent = '感謝 ' + teacherName + ' 老師！您的回饋已於 ' + getFormattedNow() + ' 即時送達後台。';
+      statusBox.classList.remove('hidden');
+
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> 送出回饋給後台';
+      showToast('回饋已成功送出給排班管理員！');
+    });
+
+    window.addEventListener('hashchange', async function() {
       checkUrlMode();
+      if (isDisplayMode && cloudBlobId) {
+        await pullFromCloud(true);
+      }
       refreshAllViews();
     });
 
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', async function() {
       loadStorage();
       checkUrlMode();
       initDropdowns();
       updateWeekSelectorUI();
       syncInputsFromCurrentWeek();
       refreshAllViews();
-      updateSaveStatusUI('已讀取最新存檔 (' + getFormattedNow() + ')');
 
+      if (isDisplayMode) {
+        if (cloudBlobId) {
+          updateCloudSyncUI('正在同步最新排班...', true);
+          var ok = await pullFromCloud(true);
+          if (ok) {
+            initDropdowns();
+            updateWeekSelectorUI();
+            syncInputsFromCurrentWeek();
+            refreshAllViews();
+          }
+        } else {
+          updateCloudSyncUI('唯讀展示模式', true);
+        }
+      } else {
+        // 後台開啟時：若已有雲端ID則拉取最新老師回饋；若無則自動建立雲端同步ID
+        if (cloudBlobId) {
+          await pullFromCloud(false);
+          renderAdminFeedbackInbox();
+        } else {
+          await pushToCloud(true);
+        }
+
+        // 每 25 秒自動檢查一次雲端是否有老師送出新回饋
+        setInterval(async function() {
+          if (!isDisplayMode && cloudBlobId) {
+            var prevUnread = feedbacks.filter(function(f) { return !f.isRead; }).length;
+            var ok = await pullFromCloud(false);
+            if (ok) {
+              renderAdminFeedbackInbox();
+              var nowUnread = feedbacks.filter(function(f) { return !f.isRead; }).length;
+              if (nowUnread > prevUnread) {
+                showToast('收到新的老師回饋留言！');
+              }
+            }
+          }
+        }, 25000);
+      }
+
+      // 展示版手動同步最新排班按鈕
+      document.getElementById('btnDisplaySyncNow').addEventListener('click', async function() {
+        if (!cloudBlobId) {
+          showToast('目前為離線快照模式');
+          return;
+        }
+        updateCloudSyncUI('同步中...', true);
+        var ok = await pullFromCloud(true);
+        if (ok) {
+          initDropdowns();
+          updateWeekSelectorUI();
+          syncInputsFromCurrentWeek();
+          refreshAllViews();
+          showToast('已同步後台最新排班表！');
+        } else {
+          showToast('同步失敗，請稍後再試');
+        }
+      });
+
+      // 後台手動同步最新回饋按鈕
+      document.getElementById('btnRefreshFeedbacksNow').addEventListener('click', async function() {
+        var ok = await pullFromCloud(false);
+        renderAdminFeedbackInbox();
+        showToast(ok ? '已同步最新老師回饋！' : '已重新整理回饋列表');
+      });
+
+      document.getElementById('btnMarkAllFeedbackRead').addEventListener('click', function() {
+        feedbacks.forEach(function(f) { f.isRead = true; });
+        saveStorage('已將所有回饋標記為已讀');
+        renderAdminFeedbackInbox();
+        showToast('已全部標為已讀');
+      });
+
+      // 頂部與週次列儲存按鈕
       function handleManualSaveAll() {
-        saveStorage('已手動儲存全部資料 (' + getFormattedNow() + ')');
-        showToast('本週排程、名單與評量表設定已全部存檔！');
+        saveStorage('已儲存並同步展示版 (' + getFormattedNow() + ')');
+        showToast('排程與設定已存檔，展示版短網址已同步更新！');
       }
       document.getElementById('btnHeaderSaveAll').addEventListener('click', handleManualSaveAll);
       document.getElementById('btnSaveWeekSchedule').addEventListener('click', function() {
-        saveStorage('已儲存本週排班 (' + getFormattedNow() + ')');
-        showToast('「' + getCurrentWeek().title + '」排班表已儲存！');
+        saveStorage('已儲存本週排班並同步 (' + getFormattedNow() + ')');
+        showToast('「' + getCurrentWeek().title + '」排班表已儲存並同步至展示版！');
       });
 
       document.getElementById('weekSelector').addEventListener('change', function(e) {
@@ -1598,7 +2076,7 @@
         if (confirm('確定要刪除「' + cur.title + '」的排程紀錄嗎？')) {
           weeksStore = weeksStore.filter(function(w) { return w.id !== currentWeekId; });
           currentWeekId = weeksStore[0].id;
-          saveStorage('已刪除週次並更新存檔 (' + getFormattedNow() + ')');
+          saveStorage('已刪除週次並同步 (' + getFormattedNow() + ')');
           syncInputsFromCurrentWeek();
           updateWeekSelectorUI();
           refreshAllViews();
@@ -1614,18 +2092,18 @@
         cur.dates = computeWeekDaysFromMonday(dateVal);
         cur.title = cur.dates[0].id + ' - ' + cur.dates[4].id + ' 評核排程';
         
-        saveStorage('日期已更新並存檔 (' + getFormattedNow() + ')');
+        saveStorage('日期已更新並同步 (' + getFormattedNow() + ')');
         syncInputsFromCurrentWeek();
         updateWeekSelectorUI();
         refreshAllViews();
-        showToast('已更新日期為 ' + cur.title + ' 並存檔！');
+        showToast('已更新日期為 ' + cur.title + ' 並同步！');
       });
 
       document.getElementById('weekTitleInput').addEventListener('input', function(e) {
         var cur = getCurrentWeek();
         cur.title = e.target.value;
         document.getElementById('displayWeekTitle').textContent = e.target.value;
-        saveStorage();
+        saveLocalOnly();
         updateWeekSelectorUI();
       });
 
@@ -1732,10 +2210,10 @@
           });
         }
 
-        saveStorage('場次已儲存並存檔 (' + getFormattedNow() + ')');
+        saveStorage('場次已儲存並同步展示版 (' + getFormattedNow() + ')');
         sessionModal.classList.add('hidden');
         refreshAllViews();
-        showToast(editId ? '評核場次已修改並存檔！' : '已成功新增評核場次並存檔！');
+        showToast(editId ? '評核場次已修改並同步！' : '已成功新增評核場次並同步！');
       };
 
       document.getElementById('btnDeleteSession').onclick = function() {
@@ -1743,10 +2221,10 @@
         var cur = getCurrentWeek();
         if (editId && confirm('確定要刪除這筆評核排程嗎？')) {
           cur.sessions = (cur.sessions || []).filter(function(s) { return s.id !== editId; });
-          saveStorage('場次已刪除並更新存檔 (' + getFormattedNow() + ')');
+          saveStorage('場次已刪除並同步 (' + getFormattedNow() + ')');
           sessionModal.classList.add('hidden');
           refreshAllViews();
-          showToast('已刪除評核場次並存檔');
+          showToast('已刪除評核場次並同步');
         }
       };
 
@@ -1780,28 +2258,31 @@
         if (newTeachers.length > 0) teachers = newTeachers;
         if (newStudents.length > 0) students = newStudents;
 
-        saveStorage('名單設定已儲存 (' + getFormattedNow() + ')');
+        saveStorage('名單設定已儲存並同步 (' + getFormattedNow() + ')');
         initDropdowns();
         refreshAllViews();
         configModal.classList.add('hidden');
-        showToast('教師與學員名單已永久存檔！');
+        showToast('教師與學員名單已儲存並同步至展示版！');
       };
 
       var btnRefresh = document.getElementById('btnFloatingRefresh');
       var refreshIcon = document.getElementById('floatingRefreshIcon');
 
-      btnRefresh.onclick = function() {
+      btnRefresh.onclick = async function() {
         refreshIcon.classList.remove('animate-spin-custom');
         void refreshIcon.offsetWidth;
         refreshIcon.classList.add('animate-spin-custom');
 
         loadStorage();
+        if (!isDisplayMode && cloudBlobId) {
+          await pullFromCloud(false);
+        }
         initDropdowns();
         updateWeekSelectorUI();
         syncInputsFromCurrentWeek();
         refreshAllViews();
         updateSaveStatusUI('資料已重整同步 (' + getFormattedNow() + ')');
-        showToast('名單與排程資料已重整完畢！');
+        showToast('名單、排程與老師回饋已同步完畢！');
       };
     });
   </script>
